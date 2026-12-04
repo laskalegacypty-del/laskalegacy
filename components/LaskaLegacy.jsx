@@ -304,6 +304,10 @@ function buildFacebookAd(horse) {
 }
 
 // Helper: parse price string like "R1,250" to number
+function safeDate(d, opts) {
+  const dt = d ? new Date(d) : null;
+  return dt && !isNaN(dt) ? dt.toLocaleDateString("en-ZA", opts) : "—";
+}
 function parsePrice(s) { return parseFloat(String(s ?? "0").replace(/[^0-9.]/g, "")) || 0; }
 function formatPrice(n) { return "R" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
@@ -1650,7 +1654,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
                 <div>
                   <div style={{ fontWeight: 700, color: BRAND.black, fontSize: 15 }}>{m.name}</div>
                   <div style={{ fontSize: 12, color: BRAND.grey }}>{m.email} {"\u00B7"} {m.phone || "\u2014"}</div>
-                  <div style={{ fontSize: 11, color: "#ccc", marginTop: 2 }}>{new Date(m.date).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
+                  <div style={{ fontSize: 11, color: "#ccc", marginTop: 2 }}>{safeDate(m.date, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
                 </div>
                 <button className="icon-btn" style={{ color: "#dc2626" }} onClick={() => handleDeleteMessage(m.id)}>{Icons.trash}</button>
               </div>
@@ -1952,7 +1956,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, color: BRAND.black, fontSize: 14 }}>{o.client.name} <span style={{ fontWeight: 500, color: BRAND.grey, fontSize: 12 }}>{o.invoiceNumber}</span></div>
-                <div style={{ fontSize: 12, color: BRAND.grey }}>{o.items.length} item{o.items.length !== 1 ? "s" : ""} {"\u00B7"} {formatPrice(o.items.reduce((s, it) => s + parsePrice(it.price) * it.qty, 0))} {"\u00B7"} {new Date(o.date).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}</div>
+                <div style={{ fontSize: 12, color: BRAND.grey }}>{o.items.length} item{o.items.length !== 1 ? "s" : ""} {"\u00B7"} {formatPrice(o.items.reduce((s, it) => s + parsePrice(it.price) * it.qty, 0))} {"\u00B7"} {safeDate(o.date, { day: "numeric", month: "short" })}</div>
               </div>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", padding: "4px 10px", borderRadius: 100, background: o.status === "new" ? BRAND.tealLight : o.status === "invoiced" ? BRAND.purpleLight : BRAND.offWhite, color: o.status === "new" ? BRAND.tealDark : o.status === "invoiced" ? BRAND.purple : BRAND.grey }}>{o.status}</span>
               <button className="icon-btn" style={{ color: "#dc2626" }} onClick={e => { e.stopPropagation(); if (confirm("Delete this order?")) handleDeleteOrder(o.id); }}>{Icons.trash}</button>
@@ -1963,7 +1967,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
 
       {/* ADMIN ORDER DETAIL */}
       {page === "admin-order-detail" && adminAuth && selectedOrder && (
-        <OrderDetailPage order={selectedOrder} onUpdate={(updated) => { handleUpdateOrder(updated); setSelectedOrder(updated); }} onBack={() => navigate("admin-orders")} showToast={showToast} logoWhite={LOGO_WHITE} />
+        <OrderDetailPage order={selectedOrder} onUpdate={async (updated) => { await handleUpdateOrder(updated); setSelectedOrder(updated); }} onBack={() => navigate("admin-orders")} showToast={showToast} logoWhite={LOGO_WHITE} />
       )}
 
       {/* HORSE AD GENERATOR MODAL */}
@@ -3427,7 +3431,14 @@ function OrderFormPage({ products, saleProducts = [], preselectSaleItemId, onPre
       )}
 
       <button className="ll-btn ll-btn-primary" style={{ width: "100%", justifyContent: "center", padding: "16px 28px" }} onClick={() => {
-        if (validate()) onSubmit({ client, items, courier, courierFee, notes, total: total + courierFee });
+        if (validate()) {
+          // Keep the special/discount info on each line so admin + invoice can show it
+          const orderItems = items.map(it => {
+            const sp = saleProducts.find(x => x.id === it.productId);
+            return sp ? { ...it, isSaleItem: true, originalPrice: sp.originalPrice, discountPercent: sp.discountPercent } : it;
+          });
+          onSubmit({ client, items: orderItems, courier, courierFee, notes, total: total + courierFee });
+        }
       }}>Submit Order</button>
       <p style={{ fontSize: 12, color: BRAND.grey, textAlign: "center", marginTop: 12 }}>We'll review your order and send you an invoice via email or WhatsApp.</p>
     </div>
@@ -3497,7 +3508,7 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
           <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 28, color: BRAND.black, fontWeight: 800 }}>Order {order.invoiceNumber}</h1>
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", padding: "4px 10px", borderRadius: 100, background: order.status === "new" ? BRAND.tealLight : order.status === "invoiced" ? BRAND.purpleLight : BRAND.offWhite, color: order.status === "new" ? BRAND.tealDark : order.status === "invoiced" ? BRAND.purple : BRAND.grey }}>{order.status}</span>
         </div>
-        <div style={{ fontSize: 13, color: BRAND.grey }}>{new Date(order.date).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
+        <div style={{ fontSize: 13, color: BRAND.grey }}>{safeDate(order.date, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
       </div>
 
       {/* Client info */}
@@ -3517,6 +3528,7 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
         {items.map((it, i) => (
           <div key={i} style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 8, flexWrap: "wrap" }}>
             <input className="ll-input" value={it.name} onChange={e => setItemField(i, "name", e.target.value)} style={{ flex: 2, minWidth: 160, padding: "8px 12px", fontSize: 13 }} />
+            {it.discountPercent > 0 && <span title={`Was ${it.originalPrice}`} style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 100, background: BRAND.purpleLight, color: BRAND.purple, whiteSpace: "nowrap" }}>-{it.discountPercent}% special (was {it.originalPrice})</span>}
             <input className="ll-input" value={it.price} onChange={e => setItemField(i, "price", e.target.value)} placeholder="R0" style={{ width: 100, padding: "8px 12px", fontSize: 13 }} />
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <span style={{ fontSize: 12, color: BRAND.grey }}>{"\u00D7"}</span>
@@ -3578,13 +3590,14 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
 function buildInvoiceHTML(order, logoBase64) {
   const itemRows = order.items.map(it => `
     <tr>
-      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;">${formatOrderItemLabel(it)}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;">${formatOrderItemLabel(it)}${it.discountPercent > 0 ? `<div style="font-size:11px;color:#16a34a;margin-top:2px;">Special: ${it.discountPercent}% off</div>` : ""}</td>
       <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:center;">${it.qty}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:right;">${formatPrice(parsePrice(it.price))}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:right;">${it.discountPercent > 0 && it.originalPrice ? `<div style="text-decoration:line-through;color:#9ca3af;font-size:11px;">${formatPrice(parsePrice(it.originalPrice))}</div>` : ""}${formatPrice(parsePrice(it.price))}</td>
       <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:right;font-weight:600;">${formatPrice(parsePrice(it.price) * it.qty)}</td>
     </tr>
   `).join("");
 
+  const specialSavings = order.items.reduce((s, it) => it.discountPercent > 0 && it.originalPrice ? s + (parsePrice(it.originalPrice) - parsePrice(it.price)) * it.qty : s, 0);
   const addr = [order.client.address, order.client.city, order.client.province, order.client.postalCode].filter(Boolean).join(", ");
 
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Invoice ${order.invoiceNumber}</title>
@@ -3607,7 +3620,7 @@ function buildInvoiceHTML(order, logoBase64) {
     <div style="text-align:right;">
       <div style="font-family:'Montserrat',sans-serif;font-size:28px;font-weight:800;color:#0097b2;">INVOICE</div>
       <div style="font-size:13px;color:#6b7280;margin-top:4px;">${order.invoiceNumber}</div>
-      <div style="font-size:12px;color:#6b7280;">${new Date(order.date).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" })}</div>
+      <div style="font-size:12px;color:#6b7280;">${safeDate(order.date, { day: "numeric", month: "long", year: "numeric" })}</div>
     </div>
   </div>
 
@@ -3646,6 +3659,7 @@ function buildInvoiceHTML(order, logoBase64) {
     <div style="width:260px;">
       <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:#6b7280;"><span>Subtotal</span><span style="font-weight:600;color:#000;">${formatPrice(order.subtotal)}</span></div>
       <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:#6b7280;"><span>Courier (${order.courier})</span><span style="font-weight:600;color:#000;">${formatPrice(order.courierFee)}</span></div>
+      ${specialSavings > 0 ? `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:12px;color:#16a34a;"><span>Specials already applied</span><span style="font-weight:600;">You save ${formatPrice(specialSavings)}</span></div>` : ""}
       ${order.discount > 0 ? `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:#16a34a;"><span>Discount</span><span style="font-weight:600;">\u2212${formatPrice(order.discount)}</span></div>` : ""}
       <div style="display:flex;justify-content:space-between;padding:12px 0 6px;font-size:18px;font-weight:800;border-top:2px solid #000;margin-top:8px;"><span>Total</span><span style="color:#5e17eb;">${formatPrice(order.total)}</span></div>
     </div>
