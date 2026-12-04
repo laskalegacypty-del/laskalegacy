@@ -304,7 +304,7 @@ function buildFacebookAd(horse) {
 }
 
 // Helper: parse price string like "R1,250" to number
-function parsePrice(s) { return parseFloat((s || "0").replace(/[^0-9.]/g, "")) || 0; }
+function parsePrice(s) { return parseFloat(String(s ?? "0").replace(/[^0-9.]/g, "")) || 0; }
 function formatPrice(n) { return "R" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
 const ANATOMIC_SHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -3455,9 +3455,12 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
     showToast("Changes saved");
   };
 
-  const markInvoiced = () => {
-    onUpdate({ ...order, items, courier, courierFee, discount, notes, total, status: "invoiced" });
-    showToast("Marked as invoiced");
+  const markInvoiced = async () => {
+    try {
+      await onUpdate({ ...order, items, courier, courierFee, discount, notes, total, status: "invoiced" });
+    } catch (err) {
+      console.error(err); showToast("Invoice opened, but saving the status failed");
+    }
   };
 
   const generateInvoicePDF = async () => {
@@ -3465,11 +3468,23 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
     try {
       const invoiceHTML = buildInvoiceHTML({ ...order, items, courier, courierFee, discount, notes, total, subtotal }, logoWhite);
       const w = window.open("", "_blank", "width=800,height=1000");
-      w.document.write(invoiceHTML);
-      w.document.close();
-      setTimeout(() => { w.print(); setGenerating(false); markInvoiced(); }, 600);
+      if (w) {
+        w.document.write(invoiceHTML);
+        w.document.close();
+        setTimeout(() => { w.focus(); w.print(); }, 600);
+      } else {
+        // Popup blocked: print from a hidden iframe instead
+        const f = document.createElement("iframe");
+        f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+        document.body.appendChild(f);
+        f.contentDocument.open(); f.contentDocument.write(invoiceHTML); f.contentDocument.close();
+        setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 600);
+      }
+      await markInvoiced();
     } catch (err) {
-      console.error(err); showToast("Error generating invoice"); setGenerating(false);
+      console.error(err); showToast("Error generating invoice: " + (err.message || "unknown"));
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -3641,8 +3656,8 @@ function buildInvoiceHTML(order, logoBase64) {
   <!-- Footer -->
   <div style="margin-top:48px;padding-top:20px;border-top:1px solid #e5e7eb;text-align:center;">
     <div style="font-size:12px;color:#6b7280;">Thank you for your order!</div>
-    <div style="font-size:11px;color:#0097b2;margin-top:4px;font-weight:600;">Laska Legacy {"\u00B7"} laskalegacypty@gmail.com {"\u00B7"} +27 72 585 8288</div>
-    <div style="font-size:10px;color:#ccc;margin-top:8px;">@laska_legacy {"\u00B7"} @the_westerngames_rider</div>
+    <div style="font-size:11px;color:#0097b2;margin-top:4px;font-weight:600;">Laska Legacy &middot; laskalegacypty@gmail.com &middot; +27 72 585 8288</div>
+    <div style="font-size:10px;color:#ccc;margin-top:8px;">@laska_legacy &middot; @the_westerngames_rider</div>
   </div>
 </div></body></html>`;
 }
