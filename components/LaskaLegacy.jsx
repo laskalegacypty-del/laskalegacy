@@ -3477,20 +3477,23 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
   const generateInvoicePDF = async () => {
     setGenerating(true);
     try {
-      const invoiceHTML = buildInvoiceHTML({ ...order, items, courier, courierFee, discount, notes, total, subtotal }, logoWhite);
-      const w = window.open("", "_blank", "width=800,height=1000");
-      if (w) {
-        w.document.write(invoiceHTML);
-        w.document.close();
-        setTimeout(() => { w.focus(); w.print(); }, 600);
-      } else {
-        // Popup blocked: print from a hidden iframe instead
-        const f = document.createElement("iframe");
-        f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-        document.body.appendChild(f);
-        f.contentDocument.open(); f.contentDocument.write(invoiceHTML); f.contentDocument.close();
-        setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 600);
-      }
+      // Same PDF as the invoices from /invoice: map the order onto its line format.
+      const lines = items.map(it => {
+        const special = it.discountPercent > 0 && it.originalPrice;
+        return {
+          name: formatOrderItemLabel(it),
+          quantity: it.qty,
+          price: parsePrice(special ? it.originalPrice : it.price),
+          discount: special ? Number(it.discountPercent) : 0,
+        };
+      });
+      if (courierFee > 0) lines.push({ name: `Courier (${courier})`, quantity: 1, price: courierFee, discount: 0 });
+      if (discount > 0) lines.push({ name: "Discount", quantity: 1, price: -discount, discount: 0 });
+      const grand = Math.round(total * 100) / 100;
+      const d = order.date ? new Date(order.date) : new Date();
+      const iso = (isNaN(d) ? new Date() : d).toISOString().slice(0, 10);
+      const { buildAndDownloadInvoicePdf } = await import("@/lib/invoicePdf");
+      await buildAndDownloadInvoicePdf(order.invoiceNumber || order.invoice_number || "", lines, grand, iso, order.client || {});
       await markInvoiced();
     } catch (err) {
       console.error(err); showToast("Error generating invoice: " + (err.message || "unknown"));
@@ -3584,96 +3587,6 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
       </div>
     </div>
   );
-}
-
-// ─── Invoice HTML builder ───
-function buildInvoiceHTML(order, logoBase64) {
-  const itemRows = order.items.map(it => `
-    <tr>
-      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;">${formatOrderItemLabel(it)}${it.discountPercent > 0 ? `<div style="font-size:11px;color:#16a34a;margin-top:2px;">Special: ${it.discountPercent}% off</div>` : ""}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:center;">${it.qty}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:right;">${it.discountPercent > 0 && it.originalPrice ? `<div style="text-decoration:line-through;color:#9ca3af;font-size:11px;">${formatPrice(parsePrice(it.originalPrice))}</div>` : ""}${formatPrice(parsePrice(it.price))}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:right;font-weight:600;">${formatPrice(parsePrice(it.price) * it.qty)}</td>
-    </tr>
-  `).join("");
-
-  const specialSavings = order.items.reduce((s, it) => it.discountPercent > 0 && it.originalPrice ? s + (parsePrice(it.originalPrice) - parsePrice(it.price)) * it.qty : s, 0);
-  const addr = [order.client.address, order.client.city, order.client.province, order.client.postalCode].filter(Boolean).join(", ");
-
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Invoice ${order.invoiceNumber}</title>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family:'Inter',sans-serif; color:#000; background:#fff; }
-  @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
-</style></head><body>
-<div style="max-width:700px;margin:0 auto;padding:40px;">
-  <!-- Header -->
-  <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:40px;">
-    <div style="display:flex;align-items:center;gap:14px;">
-      <img src="${logoBase64}" style="height:48px;" />
-      <div>
-        <div style="font-family:'Montserrat',sans-serif;font-size:20px;font-weight:800;letter-spacing:1px;">LASKA LEGACY</div>
-        <div style="font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#0097b2;font-weight:600;margin-top:2px;">Leather & Canvas</div>
-      </div>
-    </div>
-    <div style="text-align:right;">
-      <div style="font-family:'Montserrat',sans-serif;font-size:28px;font-weight:800;color:#0097b2;">INVOICE</div>
-      <div style="font-size:13px;color:#6b7280;margin-top:4px;">${order.invoiceNumber}</div>
-      <div style="font-size:12px;color:#6b7280;">${safeDate(order.date, { day: "numeric", month: "long", year: "numeric" })}</div>
-    </div>
-  </div>
-
-  <!-- Bill To + From -->
-  <div style="display:flex;gap:40px;margin-bottom:36px;">
-    <div style="flex:1;">
-      <div style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#6b7280;margin-bottom:8px;">Bill To</div>
-      <div style="font-size:15px;font-weight:700;">${order.client.name}</div>
-      <div style="font-size:13px;color:#6b7280;margin-top:4px;">${order.client.email}</div>
-      <div style="font-size:13px;color:#6b7280;">${order.client.phone}</div>
-      ${addr ? `<div style="font-size:13px;color:#6b7280;margin-top:4px;">${addr}</div>` : ""}
-    </div>
-    <div style="flex:1;">
-      <div style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#6b7280;margin-bottom:8px;">From</div>
-      <div style="font-size:15px;font-weight:700;">Laska Legacy (Pty) Ltd</div>
-      <div style="font-size:13px;color:#6b7280;margin-top:4px;">laskalegacypty@gmail.com</div>
-      <div style="font-size:13px;color:#6b7280;">+27 72 585 8288</div>
-    </div>
-  </div>
-
-  <!-- Items table -->
-  <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
-    <thead>
-      <tr style="background:#000;">
-        <th style="padding:10px 12px;text-align:left;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fff;">Item</th>
-        <th style="padding:10px 12px;text-align:center;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fff;">Qty</th>
-        <th style="padding:10px 12px;text-align:right;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fff;">Unit Price</th>
-        <th style="padding:10px 12px;text-align:right;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fff;">Total</th>
-      </tr>
-    </thead>
-    <tbody>${itemRows}</tbody>
-  </table>
-
-  <!-- Totals -->
-  <div style="display:flex;justify-content:flex-end;">
-    <div style="width:260px;">
-      <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:#6b7280;"><span>Subtotal</span><span style="font-weight:600;color:#000;">${formatPrice(order.subtotal)}</span></div>
-      <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:#6b7280;"><span>Courier (${order.courier})</span><span style="font-weight:600;color:#000;">${formatPrice(order.courierFee)}</span></div>
-      ${specialSavings > 0 ? `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:12px;color:#16a34a;"><span>Specials already applied</span><span style="font-weight:600;">You save ${formatPrice(specialSavings)}</span></div>` : ""}
-      ${order.discount > 0 ? `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:#16a34a;"><span>Discount</span><span style="font-weight:600;">\u2212${formatPrice(order.discount)}</span></div>` : ""}
-      <div style="display:flex;justify-content:space-between;padding:12px 0 6px;font-size:18px;font-weight:800;border-top:2px solid #000;margin-top:8px;"><span>Total</span><span style="color:#5e17eb;">${formatPrice(order.total)}</span></div>
-    </div>
-  </div>
-
-  ${order.notes ? `<div style="margin-top:28px;padding:16px;background:#f7f8fa;border-radius:8px;font-size:13px;color:#6b7280;"><strong style="color:#000;">Notes:</strong> ${order.notes}</div>` : ""}
-
-  <!-- Footer -->
-  <div style="margin-top:48px;padding-top:20px;border-top:1px solid #e5e7eb;text-align:center;">
-    <div style="font-size:12px;color:#6b7280;">Thank you for your order!</div>
-    <div style="font-size:11px;color:#0097b2;margin-top:4px;font-weight:600;">Laska Legacy &middot; laskalegacypty@gmail.com &middot; +27 72 585 8288</div>
-    <div style="font-size:10px;color:#ccc;margin-top:8px;">@laska_legacy &middot; @the_westerngames_rider</div>
-  </div>
-</div></body></html>`;
 }
 
 // ─── Blog Post Editor ───
