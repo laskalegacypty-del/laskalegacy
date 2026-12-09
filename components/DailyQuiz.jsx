@@ -5,6 +5,7 @@ import { QUESTION_SECONDS, QUIZ_URL, weekLabel as fmtWeek } from '@/lib/dailyqui
 import { drawResultImage, shareOrDownload } from '@/lib/dailyquiz/images';
 import { BRAND, DISPLAY } from '@/lib/dailyquiz/theme';
 import { Scoreboard, Champion, RosetteHunt, CourseGraphic, Course, Poles, Rosette, useCountUp } from './DailyQuizFun';
+import { useMotion } from '@/lib/dailyquiz/motion';
 
 async function api(path, { method = 'GET', body } = {}) {
   try {
@@ -57,10 +58,12 @@ export default function DailyQuiz() {
         .dq-pop { animation: dqPop .4s ease both; }
         @media (prefers-reduced-motion: reduce) { .dq-pop { animation: none; } .dq-opt { transition: none; } }
         .dq-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+        @keyframes dqTick { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
+        .dq-tick { display: inline-block; animation: dqTick .4s cubic-bezier(.3,1.6,.5,1) both; }
         @keyframes dqDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
         .dq-draw { animation: dqDraw 2.4s ease-out .3s both; }
         @media (max-width: 440px) { .dq-minipoles { display: none; } }
-        @media (prefers-reduced-motion: reduce) { .dq-draw { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .dq-draw, .dq-tick { animation: none; } }
         .dq-link { background: none; border: none; padding: 0; color: ${BRAND.teal}; font-weight: 700; cursor: pointer; font-family: inherit; font-size: inherit; text-decoration: underline; }
       `}</style>
 
@@ -411,9 +414,14 @@ function Player({ q, onAnswer, msg, music }) {
 
   const R = 34, C = 2 * Math.PI * R;
   const urgent = left <= 5;
+  const box = useRef(null);
+  useMotion(box, ({ gsap }) => {
+    gsap.from('.dq-qtext', { opacity: 0, y: 14, duration: 0.35, ease: 'power2.out' });
+    gsap.from('.dq-opt', { opacity: 0, y: 22, duration: 0.4, ease: 'back.out(1.6)', stagger: 0.08, delay: 0.15 });
+  }, []);
 
   return (
-    <section className="dq-pop" style={{ ...card, padding: 'clamp(18px, 4vw, 32px)' }} aria-live="polite">
+    <section ref={box} style={{ ...card, padding: 'clamp(18px, 4vw, 32px)' }} aria-live="polite">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div>
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: BRAND.grey, textTransform: 'uppercase' }}>Question {q.index + 1} of {q.total}</div>
@@ -427,7 +435,7 @@ function Player({ q, onAnswer, msg, music }) {
             <circle cx="40" cy="40" r={R} fill="none" stroke={BRAND.greyLight} strokeWidth="7" />
             <circle cx="40" cy="40" r={R} fill="none" stroke={urgent ? BRAND.red : BRAND.teal} strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - left / QUESTION_SECONDS)} />
           </svg>
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: DISPLAY, fontWeight: 900, fontSize: 26, color: urgent ? BRAND.red : BRAND.black }}>{Math.ceil(left)}</div>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: DISPLAY, fontWeight: 900, fontSize: 26, color: urgent ? BRAND.red : BRAND.black }}><span key={urgent ? Math.ceil(left) : 'calm'} className={urgent ? 'dq-tick' : undefined}>{Math.ceil(left)}</span></div>
         </div>
         </div>
       </div>
@@ -438,7 +446,7 @@ function Player({ q, onAnswer, msg, music }) {
         ))}
       </div>
 
-      <h2 style={{ fontFamily: DISPLAY, fontSize: 'clamp(21px, 4.6vw, 28px)', fontWeight: 800, lineHeight: 1.3, margin: '0 0 22px' }}>{q.text}</h2>
+      <h2 className="dq-qtext" style={{ fontFamily: DISPLAY, fontSize: 'clamp(21px, 4.6vw, 28px)', fontWeight: 800, lineHeight: 1.3, margin: '0 0 22px' }}>{q.text}</h2>
 
       <div style={{ display: 'grid', gap: 12 }}>
         {q.options.map((o, i) => (
@@ -466,6 +474,11 @@ function Results({ data }) {
   const canvasRef = useRef(null);
   const me = data.board?.me;
   const shown = useCountUp(r.score);
+  const resBox = useRef(null);
+  useMotion(resBox, ({ gsap }) => {
+    gsap.from('.dq-res-rosette', { scale: 0, rotation: -35, duration: 0.7, ease: 'back.out(2.6)', delay: 1.6 });
+    gsap.from('.dq-res-line', { opacity: 0, y: 14, duration: 0.45, ease: 'power2.out', stagger: 0.18, delay: 2.0 });
+  }, []);
   const beat = me && data.board?.total ? data.board.total - me.rank : 0;
 
   useEffect(() => {
@@ -497,16 +510,16 @@ function Results({ data }) {
 
   return (
     <>
-      <section className="dq-pop" style={{ background: BRAND.black, color: BRAND.white, borderRadius: 20, textAlign: 'center', padding: 'clamp(24px, 5vw, 40px) clamp(16px, 4vw, 32px)' }}>
+      <section ref={resBox} className="dq-pop" style={{ background: BRAND.black, color: BRAND.white, borderRadius: 20, textAlign: 'center', padding: 'clamp(24px, 5vw, 40px) clamp(16px, 4vw, 32px)' }}>
         <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2.4, color: BRAND.tealBright, textTransform: 'uppercase' }}>Your ride</div>
         <div style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 'clamp(76px, 22vw, 124px)', lineHeight: 1, margin: '6px 0 14px', fontVariantNumeric: 'tabular-nums' }}>{shown}<span style={{ fontSize: '0.38em', opacity: 0.55 }}>/10</span></div>
         <Poles outcomes={outcomes} />
         <p style={{ margin: '14px 0 20px', fontSize: 15, color: 'rgba(255,255,255,0.72)' }}>{r.score} pole{r.score === 1 ? '' : 's'} standing, {10 - r.score} knocked down</p>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14, background: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: '10px 20px 10px 16px' }}>
+        <div className="dq-res-rosette" style={{ display: 'inline-flex', alignItems: 'center', gap: 14, background: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: '10px 20px 10px 16px' }}>
           <Rosette place={r.score >= 8 ? 1 : r.score >= 5 ? 2 : 3} size={34} label={r.score} />
           <span style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 20, textAlign: 'left' }}>{r.title}</span>
         </div>
-        <div style={{ marginTop: 16, fontSize: 15, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>
+        <div className="dq-res-line" style={{ marginTop: 16, fontSize: 15, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>
           {r.seconds}s on the clock{me ? ` · rank #${me.rank} of ${data.board.total}` : ''}
           {me && beat > 0 ? <><br /><strong style={{ color: BRAND.tealBright }}>You beat {beat} other rider{beat === 1 ? '' : 's'} this week.</strong></> : null}
           {data.streak > 1 ? <><br />🔥 {data.streak} weeks in a row</> : null}

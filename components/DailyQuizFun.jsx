@@ -3,7 +3,8 @@
 // The playful parts of the Weekly Quiz page: poles, rosettes, the arena scoreboard and the course map.
 // Everything here is drawn from real data (the board, the player's result); nothing is made up.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { loadMotion, reducedMotion, useMotion } from '@/lib/dailyquiz/motion';
 import { titleFor } from '@/lib/dailyquiz/shared';
 import { BRAND, DISPLAY } from '@/lib/dailyquiz/theme';
 
@@ -41,16 +42,33 @@ export function Rosette({ place = 1, size = 48, label, empty }) {
 
 // ─── poles: a standing pole is a right answer, a knocked-down pole a wrong one ───
 export function Poles({ outcomes, size = 20, light = true, animate = true }) {
-  const [fall, setFall] = useState(!animate);
-  useEffect(() => { if (animate) { const t = setTimeout(() => setFall(true), 450); return () => clearTimeout(t); } return undefined; }, [animate]);
+  const box = useRef(null);
+  // 'gsap' = poles start standing and the wrong ones are knocked over with a bounce; 'still' = final pose straight away.
+  const [mode] = useState(() => (animate && !reducedMotion() ? 'gsap' : 'still'));
+  useEffect(() => {
+    if (mode !== 'gsap') return undefined;
+    let dead = false, tl;
+    loadMotion().then(({ gsap }) => {
+      if (dead || !box.current) return;
+      const hit = box.current.querySelectorAll('[data-wrong]');
+      tl = gsap.timeline({ delay: 0.7 });
+      hit.forEach((g, i) => {
+        const dir = Number(g.dataset.dir);
+        tl.to(g, { rotation: dir * 82, svgOrigin: '11 56', duration: 0.75, ease: 'bounce.out' }, i * 0.16)
+          .to(g.querySelector('rect'), { attr: { fill: '#f87171' }, duration: 0.2 }, i * 0.16);
+      });
+    }).catch(() => {});
+    return () => { dead = true; tl?.kill(); };
+  }, [mode]);
   const h = size * 2.4;
   return (
-    <div role="img" aria-label={`${outcomes.filter(Boolean).length} of ${outcomes.length} poles standing`} style={{ display: 'flex', justifyContent: 'center', gap: size * 0.5, alignItems: 'flex-end' }}>
+    <div ref={box} role="img" aria-label={`${outcomes.filter(Boolean).length} of ${outcomes.length} poles standing`} style={{ display: 'flex', justifyContent: 'center', gap: size * 0.5, alignItems: 'flex-end' }}>
       {outcomes.map((ok, i) => {
-        const down = fall && !ok;
+        const down = mode === 'still' && !ok;
+        const wrongLive = mode === 'gsap' && !ok;
         return (
           <svg key={i} width={size} height={h} viewBox="0 0 22 60" style={{ overflow: 'visible', flexShrink: 0 }}>
-            <g style={{ transformOrigin: '11px 56px', transform: down ? `rotate(${i % 2 ? -80 : 80}deg)` : 'rotate(0deg)', transition: `transform .55s cubic-bezier(.4,1.5,.5,1) ${i * 110}ms` }}>
+            <g data-wrong={wrongLive ? '' : undefined} data-dir={i % 2 ? -1 : 1} style={down ? { transformOrigin: '11px 56px', transform: `rotate(${i % 2 ? -80 : 80}deg)` } : undefined}>
               <rect x="8.5" y="3" width="5" height="53" rx="2.5" fill={down ? '#f87171' : BRAND.teal} />
               <rect x="8.5" y="12" width="5" height="4" fill="#fff" opacity="0.85" />
               <rect x="8.5" y="26" width="5" height="4" fill="#fff" opacity="0.85" />
@@ -95,8 +113,8 @@ function PodiumSlot({ rider, place }) {
   const b = PLACE_BLOCK[place];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0, flex: 1 }}>
-      <Rosette place={place} size={place === 1 ? 54 : 44} empty={!rider} />
-      <div style={{ marginTop: 8, height: 44, textAlign: 'center', width: '100%', minWidth: 0 }}>
+      <div className="dq-pod-rosette" data-place={place}><Rosette place={place} size={place === 1 ? 54 : 44} empty={!rider} /></div>
+      <div className="dq-pod-text" data-place={place} style={{ marginTop: 8, height: 44, textAlign: 'center', width: '100%', minWidth: 0 }}>
         {rider ? (
           <>
             <div style={{ fontWeight: 800, fontSize: 14.5, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px' }}>{rider.username}{rider.me ? ' (you)' : ''}</div>
@@ -104,34 +122,53 @@ function PodiumSlot({ rider, place }) {
           </>
         ) : <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.45)', paddingTop: 4 }}>Up for grabs</div>}
       </div>
-      <div style={{ width: '100%', height: b.h, background: b.bg, borderRadius: '10px 10px 0 0', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 8, fontFamily: DISPLAY, fontWeight: 900, fontSize: 30, color: 'rgba(255,255,255,0.9)', outline: rider?.me ? `3px solid ${BRAND.tealBright}` : 'none' }}>{place}</div>
+      <div className="dq-pod-block" data-place={place} style={{ width: '100%', height: b.h, background: b.bg, borderRadius: '10px 10px 0 0', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 8, fontFamily: DISPLAY, fontWeight: 900, fontSize: 30, color: 'rgba(255,255,255,0.9)', outline: rider?.me ? `3px solid ${BRAND.tealBright}` : 'none' }}>{place}</div>
     </div>
   );
 }
 
-function Stat({ value, label }) {
+function Stat({ value, label, count, suffix = '', dec = 0 }) {
   return (
     <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
-      <div style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 'clamp(22px, 6vw, 30px)', color: BRAND.tealBright, fontVariantNumeric: 'tabular-nums', letterSpacing: 1 }}>{value}</div>
+      <div data-count={count ?? undefined} data-suffix={suffix} data-dec={dec} style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 'clamp(22px, 6vw, 30px)', color: BRAND.tealBright, fontVariantNumeric: 'tabular-nums', letterSpacing: 1 }}>{value}</div>
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.6, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', marginTop: 2 }}>{label}</div>
     </div>
   );
 }
 
 export function Scoreboard({ board, weekLabel, hasQuiz }) {
+  const box = useRef(null);
+  const top = board?.top || [];
+  const sig = `${board?.total}|${top.map((t) => t.username + t.score).join(',')}`;
+  const podiumOrder = (i, el) => (3 - Number(el.dataset.place)) * 0.22; // 3rd place first, the winner last
+  useMotion(box, ({ gsap }) => {
+    const tl = gsap.timeline({ scrollTrigger: { trigger: box.current, start: 'top 75%', once: true } });
+    tl.from('.dq-pod-block', { scaleY: 0, transformOrigin: 'bottom', duration: 0.55, ease: 'power3.out', stagger: podiumOrder })
+      .from('.dq-pod-rosette', { y: -70, opacity: 0, scale: 0.4, duration: 0.7, ease: 'bounce.out', stagger: podiumOrder }, 0.25)
+      .from('.dq-pod-text', { opacity: 0, y: 8, duration: 0.35, stagger: podiumOrder }, 0.7)
+      .from('.dq-row', { opacity: 0, x: -18, duration: 0.35, ease: 'power2.out', stagger: 0.06 }, 0.9);
+    const originals = [];
+    box.current.querySelectorAll('[data-count]').forEach((el) => {
+      originals.push([el, el.textContent]);
+      const end = Number(el.dataset.count), dec = Number(el.dataset.dec) || 0, suf = el.dataset.suffix || '';
+      if (!Number.isFinite(end)) return;
+      const o = { v: 0 };
+      tl.to(o, { v: end, duration: 1, ease: 'power2.out', onUpdate: () => { el.textContent = o.v.toFixed(dec) + suf; } }, 0);
+    });
+    return () => originals.forEach(([el, t]) => { el.textContent = t; });
+  }, [sig]);
   if (!board) return null;
-  const top = board.top;
   const rest = top.slice(3);
   const none = !top.length;
   return (
-    <section style={{ marginTop: 22, background: BRAND.black, color: '#fff', borderRadius: 20, padding: 'clamp(18px, 4vw, 28px)' }}>
+    <section ref={box} style={{ marginTop: 22, background: BRAND.black, color: '#fff', borderRadius: 20, padding: 'clamp(18px, 4vw, 28px)' }}>
       <h2 style={{ fontFamily: DISPLAY, fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: 900, margin: 0, letterSpacing: -0.3 }}>This week’s scoreboard</h2>
       <p style={{ margin: '4px 0 18px', fontSize: 13.5, color: 'rgba(255,255,255,0.6)' }}>{weekLabel} · highest score wins, the fastest time breaks a tie</p>
 
       <div style={{ display: 'flex', gap: 8, padding: '14px 6px', borderTop: '1px solid rgba(255,255,255,0.14)', borderBottom: '1px solid rgba(255,255,255,0.14)', marginBottom: 22 }}>
-        <Stat value={board.total || '–'} label="Riders home" />
-        <Stat value={board.fastest != null ? `${board.fastest}s` : '–'} label="Fastest ride" />
-        <Stat value={board.avgScore != null ? `${board.avgScore}` : '–'} label="Average score" />
+        <Stat value={board.total || '–'} count={board.total || undefined} label="Riders home" />
+        <Stat value={board.fastest != null ? `${board.fastest}s` : '–'} count={board.fastest ?? undefined} suffix="s" dec={1} label="Fastest ride" />
+        <Stat value={board.avgScore != null ? `${board.avgScore}` : '–'} count={board.avgScore ?? undefined} dec={1} label="Average score" />
       </div>
 
       <div style={{ display: 'flex', gap: 'clamp(6px, 2vw, 14px)', alignItems: 'flex-end', maxWidth: 520, margin: '0 auto' }}>
@@ -149,7 +186,7 @@ export function Scoreboard({ board, weekLabel, hasQuiz }) {
       {rest.length > 0 && (
         <ol style={{ listStyle: 'none', margin: '20px 0 0', padding: 0, display: 'grid', gap: 6 }}>
           {rest.map((p) => (
-            <li key={p.rank} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 12, background: p.me ? 'rgba(95,211,232,0.16)' : 'rgba(255,255,255,0.06)', border: `1px solid ${p.me ? BRAND.tealBright : 'transparent'}` }}>
+            <li key={p.rank} className="dq-row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 12, background: p.me ? 'rgba(95,211,232,0.16)' : 'rgba(255,255,255,0.06)', border: `1px solid ${p.me ? BRAND.tealBright : 'transparent'}` }}>
               <span style={{ width: 26, fontFamily: DISPLAY, fontWeight: 900, fontSize: 17, color: 'rgba(255,255,255,0.55)', textAlign: 'center' }}>{p.rank}</span>
               <Avatar name={p.username} size={34} />
               <span style={{ flex: 1, minWidth: 0 }}>
@@ -213,20 +250,28 @@ export function RosetteHunt({ challenge: c }) {
 
 // ─── hero graphic: ten poles, easy to tough, with the weaving line of a pole bending ride ───
 export function CourseGraphic() {
+  const svg = useRef(null);
+  useMotion(svg, ({ gsap }) => {
+    const path = svg.current.querySelector('path');
+    gsap.fromTo('.dq-horse', { opacity: 0 }, { opacity: 1, duration: 0.2, delay: 0.3 });
+    gsap.to('.dq-horse', { motionPath: { path, align: path, alignOrigin: [0.5, 0.5] }, duration: 2.4, delay: 0.3, ease: 'power1.inOut' });
+    gsap.from('.dq-pole-dot', { scale: 0, transformOrigin: '50% 50%', duration: 0.4, ease: 'back.out(2.5)', stagger: 0.1 });
+  }, []);
   const n = 10, x0 = 26, step = 36, base = 66;
   const xs = Array.from({ length: n }, (_, i) => x0 + i * step);
   let d = `M ${x0 - 22} ${base}`;
   xs.forEach((x, i) => { const y = base + (i % 2 ? 32 : -32); d += ` C ${x - 18} ${y}, ${x + 18} ${y}, ${x + step / 2} ${base}`; });
   const mix = (i) => `hsl(${190 + (i / (n - 1)) * 85}, 85%, ${46 - (i / (n - 1)) * 6}%)`;
   return (
-    <svg viewBox="0 0 400 150" role="img" aria-label="A course of ten poles from easy to tough" style={{ width: '100%', maxWidth: 440, display: 'block' }}>
+    <svg ref={svg} viewBox="0 0 400 150" role="img" aria-label="A course of ten poles from easy to tough" style={{ width: '100%', maxWidth: 440, display: 'block' }}>
       <path d={d} pathLength="1" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="3" strokeLinecap="round" strokeDasharray="1" className="dq-draw" />
       {xs.map((x, i) => (
-        <g key={i}>
+        <g key={i} className="dq-pole-dot">
           <circle cx={x} cy={base} r="11" fill={mix(i)} />
           <text x={x} y={base + 4.5} textAnchor="middle" fontFamily="Montserrat, sans-serif" fontWeight="900" fontSize="12" fill="#fff">{i + 1}</text>
         </g>
       ))}
+      <text className="dq-horse" x="0" y="0" fontSize="22" textAnchor="middle" opacity="0" style={{ transform: 'scaleX(-1)', transformBox: 'fill-box', transformOrigin: 'center' }}>🐎</text>
       <text x={xs[0] - 10} y="142" fontFamily="Montserrat, sans-serif" fontWeight="800" fontSize="10.5" letterSpacing="1.6" fill="#5fd3e8">EASY</text>
       <text x={xs[n - 1] + 10} y="142" textAnchor="end" fontFamily="Montserrat, sans-serif" fontWeight="800" fontSize="10.5" letterSpacing="1.6" fill="#c4a6ff">TOUGH</text>
     </svg>
