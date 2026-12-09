@@ -7,7 +7,7 @@ import { BRAND, DISPLAY } from '@/lib/dailyquiz/theme';
 import { Scoreboard, Champion, RosetteHunt, CourseGraphic, Course, Poles, Rosette, FloatingRosettes, useReveal, useCountUp } from './DailyQuizFun';
 import { tick, lock, timeUp } from '@/lib/dailyquiz/sound';
 import { useMotion, loadMotion, reducedMotion } from '@/lib/dailyquiz/motion';
-import { api, card, h2, btn, input } from '@/lib/dailyquiz/ui';
+import { api, card, h2, btn, input, track, trackOnce } from '@/lib/dailyquiz/ui';
 import { NavBar, NextQuizPane, StatsRow, HistoryPane } from './DailyQuizHub';
 import { Sk, PageSkeleton, QuestionSkeleton, HistorySkeleton } from './DailyQuizSkeleton';
 
@@ -23,6 +23,12 @@ export default function DailyQuiz() {
     if (r.ok) { setData(r.data); setError(''); } else setError(r.error);
   }, []);
   useEffect(() => { load(); }, [load]);
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!data || counted.current) return;
+    counted.current = true;
+    trackOnce(data.player ? 'app_view' : 'landing_view');
+  }, [data]);
 
   async function logout() {
     await api('logout', { method: 'POST' });
@@ -613,10 +619,11 @@ function Results({ data }) {
   async function share() {
     if (!canvasRef.current) return;
     const how = await shareOrDownload(canvasRef.current, { filename: `laska-legacy-quiz-${data.week.start}.png`, text });
+    if (how === 'shared' || how === 'downloaded') track('share_image', { channel: how, weekStart: data.week.start });
     if (how === 'downloaded') setNote('Picture saved. Share it from your gallery or Photos.');
   }
   async function copy() {
-    try { await navigator.clipboard.writeText(text); setNote('Copied. Paste it into WhatsApp or anywhere.'); }
+    try { await navigator.clipboard.writeText(text); setNote('Copied. Paste it into WhatsApp or anywhere.'); track('share_text', { channel: 'copied', weekStart: data.week.start }); }
     catch { setNote('Could not copy. Long press the text to copy it.'); }
   }
 

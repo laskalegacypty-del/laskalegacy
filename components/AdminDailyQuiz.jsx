@@ -60,7 +60,7 @@ export function DailyQuizDashboardCard({ password, onOpen }) {
 
 // ─────────────────────────── the page ───────────────────────────
 
-const TABS = [['overview', 'Overview'], ['questions', 'Questions'], ['schedule', 'Schedule'], ['promo', 'Promo picture'], ['players', 'Players'], ['challenge', 'Monthly challenge']];
+const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['questions', 'Questions'], ['schedule', 'Schedule'], ['promo', 'Promo picture'], ['players', 'Players'], ['challenge', 'Monthly challenge']];
 
 export default function AdminDailyQuiz({ password, onBack, showToast }) {
   const [tab, setTab] = useState('overview');
@@ -79,6 +79,7 @@ export default function AdminDailyQuiz({ password, onBack, showToast }) {
         ))}
       </div>
       {tab === 'overview' && <Overview password={password} setTab={setTab} showToast={showToast} />}
+      {tab === 'analytics' && <Analytics password={password} />}
       {tab === 'questions' && <Questions password={password} showToast={showToast} />}
       {tab === 'schedule' && <Schedule password={password} showToast={showToast} />}
       {tab === 'promo' && <Promo password={password} showToast={showToast} />}
@@ -149,6 +150,175 @@ function Overview({ password, setTab, showToast }) {
         {step(q.ready >= 130, 'Add more questions', `${q.ready} ready. Import a spreadsheet or add them one at a time. Aim for about 26 per level for 13 weeks.`, 'Import', 'questions')}
         {step(o.scheduledAhead >= 13, 'Fill the schedule', `${o.scheduledAhead} week${o.scheduledAhead === 1 ? '' : 's'} scheduled. The site publishes each quiz on its Monday by itself.`, 'Schedule', 'schedule')}
       </div>
+    </>
+  );
+}
+
+// ─────────────────────────── analytics ───────────────────────────
+
+const RANGES = [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [0, 'All time']];
+const SERIES = [
+  { key: 'views', label: 'Landing page views', color: '#475569' },
+  { key: 'started', label: 'Started', color: BRAND.purple },
+  { key: 'finished', label: 'Finished', color: BRAND.teal },
+  { key: 'shares', label: 'Shared', color: BRAND.amber },
+];
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
+const niceTop = (m) => { const steps = [4, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000]; return steps.find((s) => s >= m) || Math.ceil(m / 1000) * 1000; };
+const shortDay = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+function DayLines({ daily }) {
+  const W = 680, H = 210, L = 34, R = 10, T = 12, B = 26;
+  const top = niceTop(Math.max(1, ...daily.flatMap((d) => SERIES.map((s) => d[s.key]))));
+  const x = (i) => L + (daily.length === 1 ? 0 : (i * (W - L - R)) / (daily.length - 1));
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  const ticks = [0, top / 2, top];
+  const labelAt = [0, Math.floor((daily.length - 1) / 2), daily.length - 1];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily landing page views, starts, finishes and shares" style={{ width: '100%', height: 'auto', display: 'block' }}>
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={BRAND.greyLight} strokeWidth="1" />
+          <text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill={BRAND.grey}>{t}</text>
+        </g>
+      ))}
+      {labelAt.map((i) => <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === daily.length - 1 ? 'end' : 'middle'} fontSize="11" fill={BRAND.grey}>{shortDay(daily[i].date)}</text>)}
+      {SERIES.map((s) => (
+        <g key={s.key}>
+          <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={daily.map((d, i) => `${x(i)},${y(d[s.key])}`).join(' ')} />
+          {daily.map((d, i) => (d[s.key] > 0 ? <circle key={i} cx={x(i)} cy={y(d[s.key])} r="3" fill={s.color}><title>{`${shortDay(d.date)}: ${d[s.key]} ${s.label.toLowerCase()}`}</title></circle> : null))}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function Analytics({ password }) {
+  const api = useApi(password);
+  const [days, setDays] = useState(30);
+  const [a, setA] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    setA(null); setError('');
+    api(`admin/analytics?days=${days}`).then((r) => { if (live) setA(r); }).catch((e) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [api, days]);
+
+  const t = a?.totals;
+  const funnel = t && [
+    ['Visited the landing page', t.visitors, 'unique visitors', '#475569', null],
+    ['Signed up', t.signups, 'new players', BRAND.tealDark, t.visitors >= t.signups && t.visitors > 0 ? `${pct(t.signups, t.visitors)}% of visitors` : null],
+    ['Started the quiz', t.started, 'quizzes started', BRAND.purple, null],
+    ['Finished the quiz', t.finished, 'quizzes finished', BRAND.teal, pct(t.finished, t.started) != null ? `${pct(t.finished, t.started)}% of those who started` : null],
+    ['Shared their result', t.sharedQuizzes, 'results shared', BRAND.amber, pct(t.sharedQuizzes, t.finished) != null ? `${pct(t.sharedQuizzes, t.finished)}% of finished quizzes` : null],
+  ];
+  const widest = funnel ? Math.max(1, ...funnel.map((f) => f[1])) : 1;
+
+  return (
+    <>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
+        {RANGES.map(([d, l]) => (
+          <button key={d} onClick={() => setDays(d)} style={{ ...small(), background: days === d ? BRAND.tealLight : BRAND.white, borderColor: days === d ? BRAND.teal : BRAND.greyLight, color: days === d ? BRAND.tealDark : BRAND.black, border: `1.5px solid ${days === d ? BRAND.teal : BRAND.greyLight}` }}>{l}</button>
+        ))}
+      </div>
+      {error && <Loading error={error} />}
+      {!error && !a && <Loading />}
+      {a && (
+        <>
+          <p style={{ margin: '0 0 16px', fontSize: 13.5, color: BRAND.grey, lineHeight: 1.5 }}>
+            {a.trackingSince
+              ? <>Landing page views and shares are counted from <strong>{fmtDate(a.trackingSince)}</strong>, when this dashboard went live. Starts, finishes and sign-ups go back to the first quiz.</>
+              : <>No landing page views have been recorded yet. They start counting from the first visit after this update. Starts, finishes and sign-ups are already here.</>}
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 16 }}>
+            {[
+              [t.views, 'landing page views', `${t.visitors} unique visitor${t.visitors === 1 ? '' : 's'}`],
+              [t.started, 'started the quiz', `${t.signups} new sign-up${t.signups === 1 ? '' : 's'}`],
+              [t.finished, 'finished the quiz', pct(t.finished, t.started) != null ? `${pct(t.finished, t.started)}% completion` : 'none started yet'],
+              [t.sharedQuizzes, 'results shared', pct(t.sharedQuizzes, t.finished) != null ? `${pct(t.sharedQuizzes, t.finished)}% of finishers` : 'none finished yet'],
+            ].map(([n, l, sub]) => (
+              <div key={l} style={card}>
+                <div style={{ fontFamily: DISPLAY, fontSize: 34, fontWeight: 900, lineHeight: 1 }}>{n}</div>
+                <div style={{ fontSize: 13, color: BRAND.grey, marginTop: 6, fontWeight: 700 }}>{l}</div>
+                <div style={{ fontSize: 12.5, color: BRAND.tealDark, marginTop: 3, fontWeight: 700 }}>{sub}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ ...card, marginBottom: 16 }}>
+            <h2 style={{ fontFamily: DISPLAY, fontSize: 17, fontWeight: 800, margin: '0 0 14px' }}>From landing page to shared result</h2>
+            <div style={{ display: 'grid', gap: 14 }}>
+              {funnel.map(([label, n, unit, color, note]) => (
+                <div key={label}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, marginBottom: 5, flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 800 }}>{label}</span>
+                    <span style={{ color: BRAND.grey }}><strong style={{ color: BRAND.black }}>{n}</strong> {unit}{note ? ` · ${note}` : ''}</span>
+                  </div>
+                  <div style={{ height: 14, borderRadius: 7, background: BRAND.offWhite }}>
+                    <div style={{ height: '100%', width: `${Math.max(n ? 2 : 0, (n / widest) * 100)}%`, borderRadius: 7, background: color }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p style={{ margin: '14px 0 0', fontSize: 12.5, color: BRAND.grey, lineHeight: 1.5 }}>Visitors are counted per browser. Players who signed up before this period can still start a quiz in it, so the bars are a guide, not a strict funnel.</p>
+          </div>
+
+          <div style={{ ...card, marginBottom: 16 }}>
+            <h2 style={{ fontFamily: DISPLAY, fontSize: 17, fontWeight: 800, margin: '0 0 4px' }}>How results are shared</h2>
+            <p style={{ margin: '0 0 12px', fontSize: 13.5, color: BRAND.grey }}>{t.sharers} player{t.sharers === 1 ? '' : 's'} shared at least once.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+              {[
+                [t.imageShares, 'score pictures shared', `${t.imageNative} through the phone share sheet · ${t.imageDownloads} saved to the device`],
+                [t.textShares, 'score texts copied', 'the “I scored 7/10” message'],
+              ].map(([n, l, sub]) => (
+                <div key={l} style={{ background: BRAND.offWhite, borderRadius: 12, padding: '12px 14px' }}>
+                  <div style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 26 }}>{n}</div>
+                  <div style={{ fontSize: 13, fontWeight: 800 }}>{l}</div>
+                  <div style={{ fontSize: 12.5, color: BRAND.grey, marginTop: 2 }}>{sub}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ ...card, marginBottom: 16 }}>
+            <h2 style={{ fontFamily: DISPLAY, fontSize: 17, fontWeight: 800, margin: '0 0 8px' }}>Day by day</h2>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
+              {SERIES.map((s) => <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}><span style={{ width: 14, height: 4, borderRadius: 2, background: s.color }} />{s.label}</span>)}
+            </div>
+            <DayLines daily={a.daily} />
+          </div>
+
+          <div style={card}>
+            <h2 style={{ fontFamily: DISPLAY, fontSize: 17, fontWeight: 800, margin: '0 0 12px' }}>Week by week</h2>
+            {a.weeks.length === 0 ? <p style={{ margin: 0, color: BRAND.grey }}>Nothing to show for this period yet.</p> : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 620 }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', color: BRAND.grey, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                      {['Week', 'Page views', 'Started', 'Finished', 'Avg score', 'Pictures', 'Texts'].map((h, i) => <th key={h} style={{ padding: '6px 8px', textAlign: i ? 'right' : 'left', fontWeight: 800 }}>{h}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {a.weeks.map((w) => (
+                      <tr key={w.weekStart} style={{ borderTop: `1px solid ${BRAND.greyLight}` }}>
+                        <td style={{ padding: '10px 8px', fontWeight: 700 }}>{w.label}</td>
+                        <td style={{ padding: '10px 8px', textAlign: 'right' }}>{w.views}</td>
+                        <td style={{ padding: '10px 8px', textAlign: 'right' }}>{w.started}</td>
+                        <td style={{ padding: '10px 8px', textAlign: 'right' }}>{w.finished}{pct(w.finished, w.started) != null ? <span style={{ color: BRAND.grey }}> ({pct(w.finished, w.started)}%)</span> : null}</td>
+                        <td style={{ padding: '10px 8px', textAlign: 'right' }}>{w.avgScore ?? '–'}</td>
+                        <td style={{ padding: '10px 8px', textAlign: 'right' }}>{w.images}</td>
+                        <td style={{ padding: '10px 8px', textAlign: 'right' }}>{w.texts}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </>
   );
 }
