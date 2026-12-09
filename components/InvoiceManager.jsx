@@ -19,7 +19,10 @@ function todayISO() {
 
 // The invoice maker. Used by the private /invoice page (full page) and by the Invoices tab in /admin
 // (`embedded`, which drops the black banner and matches the other admin screens).
-export default function InvoiceManager({ embedded = false, onBack, onCreateJob }) {
+//
+// `draft` prefills the builder from an order: { orderId, orderRef, lines, customer }. When the invoice
+// is generated, `onInvoiced({ orderId, invoiceNumber })` lets the Orders page mark that order invoiced.
+export default function InvoiceManager({ embedded = false, onBack, onCreateJob, draft, onDraftConsumed, onInvoiced }) {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState([]);
   const [items, setItems] = useState([]);
@@ -36,6 +39,7 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob }
   const [showCustomerFields, setShowCustomerFields] = useState(false);
 
   const [editingInvoice, setEditingInvoice] = useState(null); // { id, invoice_number, invoice_date } or null
+  const [orderLink, setOrderLink] = useState(null); // { orderId, orderRef, existingNumber } while building from an order
 
   useEffect(() => {
     (async () => {
@@ -57,6 +61,32 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob }
   }, []);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
+
+  // Arriving from an order: fill the builder with its products and customer details, ready to edit.
+  // If that order already has an invoice, open that invoice for editing instead of making a second one.
+  useEffect(() => {
+    if (!draft || loading) return;
+    const existing = /^\d+$/.test(String(draft.existingNumber || ""))
+      ? history.find(h => String(h.invoice_number) === String(draft.existingNumber)) : null;
+    if (existing) {
+      setItems((existing.items || []).map(it => ({ ...it })));
+      setCustomerName(existing.customer_name || "");
+      setCustomerPhone(existing.customer_phone || "");
+      setCustomerEmail(existing.customer_email || "");
+      setShowCustomerFields(true);
+      setEditingInvoice({ id: existing.id, invoice_number: existing.invoice_number, invoice_date: existing.invoice_date });
+    } else {
+      setItems((draft.lines || []).map(it => ({ name: it.name, quantity: it.quantity || 1, price: Number(it.price) || 0, discount: Number(it.discount) || 0 })));
+      setCustomerName(draft.customer?.name || "");
+      setCustomerPhone(draft.customer?.phone || "");
+      setCustomerEmail(draft.customer?.email || "");
+      setShowCustomerFields(true);
+      setEditingInvoice(null);
+    }
+    setOrderLink({ orderId: draft.orderId, orderRef: draft.orderRef, existingNumber: existing ? existing.invoice_number : null });
+    window.scrollTo?.({ top: 0 });
+    onDraftConsumed?.();
+  }, [draft, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const searchResults = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -92,6 +122,7 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob }
     setCustomerEmail("");
     setShowCustomerFields(false);
     setEditingInvoice(null);
+    setOrderLink(null);
   };
 
   const handleGenerate = async () => {
@@ -106,6 +137,7 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob }
         });
         setHistory(prev => prev.map(h => h.id === saved.id ? saved : h));
         showToast(`Invoice #${editingInvoice.invoice_number} updated`);
+        if (orderLink) await onInvoiced?.({ orderId: orderLink.orderId, invoiceNumber: editingInvoice.invoice_number });
       } else {
         const invoiceNumber = await db.getNextManualInvoiceNumber();
         const invoiceDate = todayISO();
@@ -116,6 +148,7 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob }
         setHistory(prev => [saved, ...prev]);
         setNextNumber(invoiceNumber + 1);
         showToast(`Invoice #${invoiceNumber} downloaded`);
+        if (orderLink) await onInvoiced?.({ orderId: orderLink.orderId, invoiceNumber });
       }
       resetBuilder();
     } catch (err) {
@@ -207,6 +240,14 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob }
       ) : (
         <div style={{ maxWidth: embedded ? 640 : 560, margin: "0 auto", padding: "24px 16px" }}>
 
+          {orderLink && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: BRAND.tealLight, border: `1px solid ${BRAND.teal}`, borderRadius: 10, padding: "10px 14px", marginBottom: 12 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: BRAND.tealDark }}>
+                {orderLink.existingNumber ? `Order ${orderLink.orderRef || ""} already has Invoice #${orderLink.existingNumber}. Edit it below.` : `Filled in from order ${orderLink.orderRef || ""}. Edit anything, then generate.`}
+              </span>
+              <button onClick={resetBuilder} style={{ background: "none", border: "none", color: BRAND.tealDark, fontWeight: 700, fontSize: 12, cursor: "pointer", textDecoration: "underline", whiteSpace: "nowrap" }}>Clear</button>
+            </div>
+          )}
           {editingInvoice && (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: BRAND.purpleLight, border: `1px solid ${BRAND.purple}`, borderRadius: 10, padding: "10px 14px", marginBottom: 20 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: BRAND.purple }}>Editing Invoice #{editingInvoice.invoice_number}</span>

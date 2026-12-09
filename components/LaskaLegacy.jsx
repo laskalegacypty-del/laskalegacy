@@ -581,6 +581,8 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
   const [adminChecked, setAdminChecked] = useState(!adminMode);
   const [apiCounts, setApiCounts] = useState({ training: null, briefs: null, reviews: null });
   const [jobPrefill, setJobPrefill] = useState(null); // invoice number passed from Invoices to Add Job
+  const [invoiceDraft, setInvoiceDraft] = useState(null); // an order handed to the Invoices tab to prefill it
+  const openInvoiceMaker = (draft) => { setInvoiceDraft(draft); setPage("admin-invoices"); setMobileMenu(false); };
 
   // Admin stays signed in for this browser tab only (cleared when the tab closes or you sign out).
   useEffect(() => {
@@ -1844,7 +1846,14 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
         <AdminTrainingAgreements password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
       )}
       {page === "admin-invoices" && adminAuth && (
-        <InvoiceManager embedded onBack={() => navigate("admin")} onCreateJob={(inv) => { setJobPrefill(inv.invoice_number); navigate("admin-job-add"); }} />
+        <InvoiceManager embedded draft={invoiceDraft} onDraftConsumed={() => setInvoiceDraft(null)}
+          onInvoiced={async ({ orderId, invoiceNumber }) => {
+            const o = orders.find((x) => x.id === orderId);
+            if (!o) return;
+            try { await handleUpdateOrder({ ...o, invoiceNumber: String(invoiceNumber), invoice_number: String(invoiceNumber), status: "invoiced" }); }
+            catch (err) { console.error(err); showToast("Invoice made, but marking the order invoiced failed"); }
+          }}
+          onBack={() => navigate("admin")} onCreateJob={(inv) => { setJobPrefill(inv.invoice_number); navigate("admin-job-add"); }} />
       )}
       {page === "admin-job-add" && adminAuth && (
         <AdminJobAdd password={adminPass} prefill={jobPrefill} onConsumePrefill={() => setJobPrefill(null)} onBack={() => navigate("admin")} onGoToProgress={() => navigate("admin-jobs")} showToast={showToast} />
@@ -1972,6 +1981,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
                 <div style={{ fontSize: 12, color: BRAND.grey }}>{o.items.length} item{o.items.length !== 1 ? "s" : ""} {"\u00B7"} {formatPrice(o.items.reduce((s, it) => s + parsePrice(it.price) * it.qty, 0))} {"\u00B7"} {safeDate(o.date, { day: "numeric", month: "short" })}</div>
               </div>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", padding: "4px 10px", borderRadius: 100, background: o.status === "new" ? BRAND.tealLight : o.status === "invoiced" ? BRAND.purpleLight : BRAND.offWhite, color: o.status === "new" ? BRAND.tealDark : o.status === "invoiced" ? BRAND.purple : BRAND.grey }}>{o.status}</span>
+              <button className="ll-btn ll-btn-outline ll-btn-sm" onClick={e => { e.stopPropagation(); openInvoiceMaker(buildInvoiceDraft(o)); }}>{/^\d+$/.test(String(o.invoiceNumber ?? "")) ? "Open invoice" : "Create invoice"}</button>
               <button className="icon-btn" style={{ color: "#dc2626" }} onClick={e => { e.stopPropagation(); if (confirm("Delete this order?")) handleDeleteOrder(o.id); }}>{Icons.trash}</button>
             </div>
           ))}
@@ -1980,7 +1990,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
 
       {/* ADMIN ORDER DETAIL */}
       {page === "admin-order-detail" && adminAuth && selectedOrder && (
-        <OrderDetailPage order={selectedOrder} onUpdate={async (updated) => { await handleUpdateOrder(updated); setSelectedOrder(updated); }} onBack={() => navigate("admin-orders")} showToast={showToast} logoWhite={LOGO_WHITE} />
+        <OrderDetailPage order={selectedOrder} onOpenInvoiceMaker={openInvoiceMaker} onUpdate={async (updated) => { await handleUpdateOrder(updated); setSelectedOrder(updated); }} onBack={() => navigate("admin-orders")} showToast={showToast} logoWhite={LOGO_WHITE} />
       )}
 
       {/* HORSE AD GENERATOR MODAL */}
@@ -3459,7 +3469,34 @@ function OrderFormPage({ products, saleProducts = [], preselectSaleItemId, onPre
 }
 
 // ─── Admin Order Detail + Invoice Generator ───
-function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
+// Turns an order into the invoice maker's line format (same mapping the quick PDF uses), so the
+// invoice maker opens already filled in. `edits` carries unsaved changes from the order detail page.
+function buildInvoiceDraft(order, edits = {}) {
+  const items = edits.items ?? order.items ?? [];
+  const courier = edits.courier ?? order.courier ?? "standard";
+  const courierFee = edits.courierFee ?? order.courierFee ?? 150;
+  const discount = edits.discount ?? order.discount ?? 0;
+  const lines = items.map(it => {
+    const special = it.discountPercent > 0 && it.originalPrice;
+    return {
+      name: formatOrderItemLabel(it),
+      quantity: it.qty || 1,
+      price: parsePrice(special ? it.originalPrice : it.price),
+      discount: special ? Number(it.discountPercent) : 0,
+    };
+  });
+  if (courierFee > 0) lines.push({ name: `Courier (${courier})`, quantity: 1, price: courierFee, discount: 0 });
+  if (discount > 0) lines.push({ name: "Discount", quantity: 1, price: -discount, discount: 0 });
+  return {
+    orderId: order.id,
+    orderRef: order.invoiceNumber || order.invoice_number || "",
+    existingNumber: /^\d+$/.test(String(order.invoiceNumber ?? "")) ? String(order.invoiceNumber) : "",
+    lines,
+    customer: { name: order.client?.name || "", phone: order.client?.phone || "", email: order.client?.email || "" },
+  };
+}
+
+function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite, onOpenInvoiceMaker }) {
   const [items, setItems] = useState(order.items || []);
   const [courier, setCourier] = useState(order.courier || "standard");
   const [courierFee, setCourierFee] = useState(order.courierFee ?? 150);
@@ -3592,6 +3629,11 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite }) {
 
       {/* Action buttons */}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        {onOpenInvoiceMaker && (
+          <button className="ll-btn ll-btn-primary" onClick={() => onOpenInvoiceMaker(buildInvoiceDraft(order, { items, courier, courierFee, discount }))} style={{ flex: "1 1 100%" }}>
+            {/^\d+$/.test(String(order.invoiceNumber ?? "")) ? "Open invoice in Invoice Maker" : "Create invoice in Invoice Maker"}
+          </button>
+        )}
         <button className="ll-btn ll-btn-outline" onClick={saveChanges} style={{ flex: 1 }}>Save Changes</button>
         <button className="ll-btn ll-btn-primary" onClick={generateInvoicePDF} disabled={generating} style={{ flex: 1, opacity: generating ? 0.6 : 1 }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
