@@ -528,7 +528,7 @@ function Results({ data }) {
 
       <section style={{ ...card, marginTop: 16 }}>
         <h2 style={h2}>How you did</h2>
-        <p style={{ margin: '0 0 14px', fontSize: 14, color: BRAND.grey }}>Easiest to hardest. The correct answers are shown here on Monday, once the week is over, so nobody can pass them on.</p>
+        <p style={{ margin: '0 0 14px', fontSize: 14, color: BRAND.grey }}>Easiest to hardest. Where you slipped, the right answer is shown. Please keep it to yourself until the week is over.</p>
         <div style={{ display: 'grid', gap: 8 }}>
           {r.items.map((it) => (
             <div key={it.difficulty} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '12px 14px', borderRadius: 12, background: it.ok ? '#f0fdf4' : '#fef2f2', border: `1px solid ${it.ok ? '#bbf7d0' : '#fecaca'}` }}>
@@ -536,7 +536,13 @@ function Results({ data }) {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: BRAND.grey, letterSpacing: 1 }}>QUESTION {it.difficulty}</div>
                 <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>{it.question}</div>
-                <div style={{ fontSize: 13.5, color: BRAND.grey, marginTop: 3 }}>{it.yours ? `You answered: ${it.yours}` : 'You ran out of time'}</div>
+                {it.ok ? <div style={{ fontSize: 13.5, color: BRAND.green, fontWeight: 700, marginTop: 3 }}>Your answer: {it.yours}</div> : (
+                  <div style={{ fontSize: 13.5, marginTop: 4, display: 'grid', gap: 2 }}>
+                    <div style={{ color: BRAND.red, fontWeight: 700 }}>{it.yours ? `Your answer: ${it.yours}` : 'You ran out of time'}</div>
+                    <div style={{ color: BRAND.green, fontWeight: 800 }}>Right answer: {it.answer}</div>
+                    {it.reference ? <div style={{ color: BRAND.grey, fontSize: 12.5 }}>{it.reference}</div> : null}
+                  </div>
+                )}
               </div>
             </div>
           ))}
