@@ -118,7 +118,6 @@ function ItemImage({ src, size = 76 }) {
 
 export default function TrackPage() {
   const [invoice, setInvoice] = useState('');
-  const [contact, setContact] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState(null);
@@ -134,7 +133,7 @@ export default function TrackPage() {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const res = await fetch('/api/websites/jobs/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invoice, contact }) });
+      const res = await fetch('/api/websites/jobs/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invoice }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setError(json.error || 'Something went wrong. Please try again.'); setOrder(null); }
       else { setOrder(json.order); window.scrollTo?.({ top: 0 }); }
@@ -168,16 +167,12 @@ export default function TrackPage() {
             <div>
               <div style={eyebrow(BRAND.teal)}>Order tracking</div>
               <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 30, fontWeight: 900, margin: '8px 0 6px' }}>Where is my order?</h1>
-              <p style={{ margin: 0, color: BRAND.grey, fontSize: 15, lineHeight: 1.5 }}>Enter the invoice number from your invoice and the phone number or email address on it.</p>
+              <p style={{ margin: 0, color: BRAND.grey, fontSize: 15, lineHeight: 1.5 }}>Enter the invoice number from your invoice to see how your order is coming along.</p>
             </div>
             <form onSubmit={lookup} style={{ ...card, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label htmlFor="trk-invoice" style={{ display: 'block', fontSize: 14, fontWeight: 700, marginBottom: 6 }}>Invoice number</label>
                 <input id="trk-invoice" style={input} value={invoice} onChange={(e) => setInvoice(e.target.value)} placeholder="e.g. 42" inputMode="numeric" autoComplete="off" required />
-              </div>
-              <div>
-                <label htmlFor="trk-contact" style={{ display: 'block', fontSize: 14, fontWeight: 700, marginBottom: 6 }}>Phone number or email on the invoice</label>
-                <input id="trk-contact" style={input} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="072 123 4567 or you@example.com" autoComplete="off" required />
               </div>
               {error && <p role="alert" style={{ margin: 0, color: BRAND.red, fontWeight: 700, fontSize: 14, lineHeight: 1.45 }}>{error}</p>}
               <button type="submit" disabled={busy} style={{ padding: '16px 24px', borderRadius: 100, border: 'none', background: BRAND.teal, color: '#fff', fontSize: 15, fontWeight: 700, cursor: busy ? 'progress' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.8 : 1 }}>
@@ -193,10 +188,9 @@ export default function TrackPage() {
             <section className="tk-hero" aria-live="polite">
               <div className="tk-hero-top">
                 <span style={eyebrow(BRAND.teal)}>{invoiceLabel(order.invoice_number)}{order.reference ? ` · Ref ${order.reference}` : ''}</span>
-                <button onClick={() => { setOrder(null); setContact(''); }} className="tk-link">Look up another order</button>
+                <button onClick={() => setOrder(null)} className="tk-link">Look up another order</button>
               </div>
               <h1 className="tk-hero-title">{order.title || 'Your order'}</h1>
-              {order.customer_name && <p className="tk-hero-for">For {order.customer_name}</p>}
 
               <HorseTrack key={order.invoice_number + stage} stageIndex={stageIndex} />
 

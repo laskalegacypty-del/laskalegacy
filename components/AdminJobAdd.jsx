@@ -18,7 +18,7 @@ function Thumb({ src, size = 48 }) {
 }
 
 // Screen 1 of 2. Type an invoice number and the job is one click away: the products fill in,
-// an unpaid invoice can be marked paid in the same step, and a missing phone/email can be added here.
+// and an unpaid invoice is marked paid in the same step.
 export default function AdminJobAdd({ password, prefill, onConsumePrefill, onBack, onGoToProgress, showToast }) {
   const [jobs, setJobs] = useState(null);
   const [invoices, setInvoices] = useState([]);
@@ -29,8 +29,6 @@ export default function AdminJobAdd({ password, prefill, onConsumePrefill, onBac
   const [include, setInclude] = useState(new Set());
   const [reference, setReference] = useState('');
   const [title, setTitle] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState(null);
 
@@ -69,20 +67,17 @@ export default function AdminJobAdd({ password, prefill, onConsumePrefill, onBac
 
   useEffect(() => {
     setInclude(new Set((picked?.items || []).map((_, i) => i)));
-    setPhone(''); setEmail('');
   }, [picked?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function reset() {
-    setQuery(''); setChosen(null); setReference(''); setTitle(''); setInclude(new Set()); setPhone(''); setEmail(''); setCreated(null);
+    setQuery(''); setChosen(null); setReference(''); setTitle(''); setInclude(new Set()); setCreated(null);
   }
 
   const toggle = (i) => setInclude((prev) => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n; });
 
   const hasJob = picked ? jobbed.has(picked.invoice_number) : false;
   const needsPaid = picked ? !picked.paid_at : false;
-  const needsContact = picked ? (!picked.customer_phone && !picked.customer_email) : false;
-  const contactGiven = phone.trim() || email.trim();
-  const canCreate = Boolean(picked) && !hasJob && include.size > 0 && (!needsContact || contactGiven);
+  const canCreate = Boolean(picked) && !hasJob && include.size > 0;
   const selectedTotal = picked ? (picked.items || []).reduce((s, it, i) => s + (include.has(i) ? itemLineTotal(it) : 0), 0) : 0;
 
   async function create() {
@@ -93,7 +88,7 @@ export default function AdminJobAdd({ password, prefill, onConsumePrefill, onBac
         method: 'POST',
         body: JSON.stringify({
           invoice_number: picked.invoice_number, reference, title, include: [...include],
-          mark_paid: needsPaid, customer_phone: phone, customer_email: email,
+          mark_paid: needsPaid,
         }),
       });
       setJobs((prev) => [job, ...(prev || [])]);
@@ -174,16 +169,6 @@ export default function AdminJobAdd({ password, prefill, onConsumePrefill, onBac
               </div>
 
               {hasJob && <p role="alert" style={{ color: BRAND.red, fontWeight: 700, fontSize: 13, margin: '0 0 12px' }}>This invoice already has a job. Use Update Progress to edit it.</p>}
-
-              {!hasJob && needsContact && (
-                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: 14, marginBottom: 16 }}>
-                  <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 700, color: '#92400e' }}>This invoice has no phone or email. The customer needs one to look up their order. Add one (it is saved on the invoice).</p>
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <input style={{ ...inputStyle(), flex: '1 1 180px', width: 'auto' }} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Customer phone" inputMode="tel" />
-                    <input style={{ ...inputStyle(), flex: '1 1 220px', width: 'auto' }} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Customer email" inputMode="email" />
-                  </div>
-                </div>
-              )}
 
               <Label>Products to make</Label>
               <div style={{ borderTop: `1px solid ${BRAND.greyLight}` }}>
