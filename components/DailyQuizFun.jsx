@@ -227,15 +227,19 @@ export function Champion({ champion }) {
 
 // ─── monthly challenge: one rosette per qualifying quiz ───
 export function RosetteHunt({ challenge: c }) {
+  const box = useRef(null);
+  useMotion(box, ({ gsap }) => {
+    gsap.from('.dq-hunt-r', { scale: 0, rotation: -40, duration: 0.6, ease: 'back.out(3)', stagger: 0.12, scrollTrigger: { trigger: box.current, start: 'top 85%', once: true } });
+  }, [c?.have]);
   if (!c) return null;
   const left = Math.max(0, c.minQuizzes - c.have);
   return (
-    <section style={{ marginTop: 22, padding: 'clamp(18px, 4vw, 28px)', borderRadius: 20, border: `2px solid ${BRAND.teal}`, background: '#fff' }}>
+    <section ref={box} style={{ marginTop: 22, padding: 'clamp(18px, 4vw, 28px)', borderRadius: 20, border: `2px solid ${BRAND.teal}`, background: '#fff' }}>
       <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: BRAND.tealDark, textTransform: 'uppercase' }}>{c.monthName} rosette hunt</div>
       <h2 style={{ fontFamily: DISPLAY, fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: 900, margin: '4px 0 10px', letterSpacing: -0.3 }}>{c.title}</h2>
       <p style={{ margin: '0 0 16px', fontSize: 16, lineHeight: 1.5 }}><strong>Prize:</strong> {c.prize}</p>
       <div style={{ display: 'flex', gap: 'clamp(8px, 3vw, 18px)', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 14 }}>
-        {Array.from({ length: c.minQuizzes }, (_, i) => <Rosette key={i} place={1} label={i + 1} size={44} empty={i >= c.have} />)}
+        {Array.from({ length: c.minQuizzes }, (_, i) => <span key={i} className="dq-hunt-r" style={{ display: 'block' }}><Rosette place={1} label={i + 1} size={44} empty={i >= c.have} /></span>)}
       </div>
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>
         Score <strong>{c.minScore}/10 or more</strong> in <strong>{c.minQuizzes}</strong> of this month’s {c.quizzesThisMonth} quizzes to enter the prize draw.
@@ -245,6 +249,37 @@ export function RosetteHunt({ challenge: c }) {
       </p>
       {c.winner && <p style={{ margin: '12px 0 0', fontSize: 16, fontWeight: 900 }}>🏆 Winner: {c.winner}</p>}
     </section>
+  );
+}
+
+// Anything marked className="dq-reveal" rises into place the first time it scrolls into view.
+export function useReveal(ref, deps = []) {
+  useMotion(ref, ({ gsap, ScrollTrigger }) => {
+    const items = gsap.utils.toArray('.dq-reveal', ref.current);
+    if (!items.length) return;
+    gsap.set(items, { opacity: 0, y: 30 });
+    ScrollTrigger.batch(items, {
+      start: 'top 90%', once: true,
+      onEnter: (batch) => gsap.to(batch, { opacity: 1, y: 0, duration: 0.65, ease: 'power3.out', stagger: 0.1, overwrite: true }),
+    });
+  }, deps);
+}
+
+// Three rosettes drifting slowly behind the hero. Hidden on phones where there is no room.
+export function FloatingRosettes() {
+  const spec = [
+    { place: 1, size: 36, style: { top: '7%', right: '4%' } },
+    { place: 2, size: 28, style: { bottom: '9%', right: '8%' } },
+    { place: 3, size: 26, style: { bottom: '14%', right: '34%' } },
+  ];
+  return (
+    <>
+      {spec.map((r) => (
+        <span key={r.place} aria-hidden="true" className="dq-float" style={{ position: 'absolute', pointerEvents: 'none', opacity: 0.9, ...r.style }}>
+          <Rosette place={r.place} size={r.size} />
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -288,13 +323,23 @@ const COURSE = [
 ];
 
 export function Course() {
+  const box = useRef(null);
+  useMotion(box, ({ gsap }) => {
+    gsap.utils.toArray('.dq-step', box.current).forEach((li) => {
+      const tl = gsap.timeline({ scrollTrigger: { trigger: li, start: 'top 88%', once: true } });
+      tl.from(li.querySelector('.dq-dot'), { scale: 0, rotation: -120, duration: 0.55, ease: 'back.out(3)' })
+        .from(li.querySelector('.dq-stext'), { opacity: 0, x: 28, duration: 0.5, ease: 'power3.out' }, 0.12);
+      const conn = li.querySelector('.dq-conn');
+      if (conn) tl.from(conn, { scaleY: 0, transformOrigin: 'top', duration: 0.5, ease: 'power2.inOut' }, 0.3);
+    });
+  }, []);
   return (
-    <ol style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, position: 'relative' }}>
+    <ol ref={box} style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, position: 'relative' }}>
       {COURSE.map(([t, d], i) => (
-        <li key={t} style={{ display: 'flex', gap: 18, alignItems: 'flex-start', padding: '9px 0', position: 'relative' }}>
-          {i < COURSE.length - 1 && <span aria-hidden="true" style={{ position: 'absolute', left: 21, top: 53, bottom: -9, width: 2, background: `repeating-linear-gradient(${BRAND.teal} 0 6px, transparent 6px 12px)` }} />}
-          <span style={{ width: 44, height: 44, borderRadius: '50%', background: i === COURSE.length - 1 ? BRAND.purple : BRAND.black, color: '#fff', fontFamily: DISPLAY, fontWeight: 900, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '4px solid #f7f8fa' }}>{i + 1}</span>
-          <span>
+        <li key={t} className="dq-step" style={{ display: 'flex', gap: 18, alignItems: 'flex-start', padding: '9px 0', position: 'relative' }}>
+          {i < COURSE.length - 1 && <span aria-hidden="true" className="dq-conn" style={{ position: 'absolute', left: 21, top: 53, bottom: -9, width: 2, background: `repeating-linear-gradient(${BRAND.teal} 0 6px, transparent 6px 12px)` }} />}
+          <span className="dq-dot" style={{ width: 44, height: 44, borderRadius: '50%', background: i === COURSE.length - 1 ? BRAND.purple : BRAND.black, color: '#fff', fontFamily: DISPLAY, fontWeight: 900, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '4px solid #f7f8fa' }}>{i + 1}</span>
+          <span className="dq-stext">
             <span style={{ display: 'block', fontFamily: DISPLAY, fontWeight: 800, fontSize: 18, lineHeight: 1.25 }}>{t}</span>
             <span style={{ display: 'block', fontSize: 15, color: BRAND.grey, lineHeight: 1.5, marginTop: 2 }}>{d}</span>
           </span>
