@@ -3,12 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QUESTION_SECONDS, QUIZ_URL, weekLabel as fmtWeek } from '@/lib/dailyquiz/shared';
 import { drawResultImage, shareOrDownload } from '@/lib/dailyquiz/images';
-
-const BRAND = {
-  teal: '#0097b2', purple: '#5e17eb', black: '#000000', white: '#ffffff', offWhite: '#f7f8fa',
-  tealDark: '#007a91', tealLight: '#e6f6f9', purpleLight: '#f0e8fd', grey: '#6b7280', greyLight: '#e5e7eb', red: '#dc2626', green: '#16a34a',
-};
-const DISPLAY = "'Montserrat', sans-serif";
+import { BRAND, DISPLAY } from '@/lib/dailyquiz/theme';
+import { Scoreboard, Champion, RosetteHunt, CourseGraphic, Course, Poles, Rosette, useCountUp } from './DailyQuizFun';
 
 async function api(path, { method = 'GET', body } = {}) {
   try {
@@ -61,6 +57,10 @@ export default function DailyQuiz() {
         .dq-pop { animation: dqPop .4s ease both; }
         @media (prefers-reduced-motion: reduce) { .dq-pop { animation: none; } .dq-opt { transition: none; } }
         .dq-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+        @keyframes dqDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        .dq-draw { animation: dqDraw 2.4s ease-out .3s both; }
+        @media (max-width: 440px) { .dq-minipoles { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .dq-draw { animation: none; } }
         .dq-link { background: none; border: none; padding: 0; color: ${BRAND.teal}; font-weight: 700; cursor: pointer; font-family: inherit; font-size: inherit; text-decoration: underline; }
       `}</style>
 
@@ -96,14 +96,6 @@ export default function DailyQuiz() {
 
 // ─────────────────────────── landing + sign up / log in ───────────────────────────
 
-const STEPS = [
-  ['1', 'Make a free profile', 'Pick a username and password. That is all you need.'],
-  ['2', 'A new quiz every Monday', 'It opens Monday morning and stays open until Sunday night. Play any day you like.'],
-  ['3', '10 questions, 4 options', 'You get 15 seconds for each question. They start easy and get harder, from 1 to 10.'],
-  ['4', 'No peeking, no retakes', 'You only find out what you got right at the very end, and you get one go per week.'],
-  ['5', 'Share and compete', 'Share a Laska Legacy picture of your score, climb the weekly leaderboard and keep your streak going.'],
-];
-
 function Landing({ data, reload }) {
   const [mode, setMode] = useState('signup');
   const authRef = useRef(null);
@@ -111,32 +103,32 @@ function Landing({ data, reload }) {
 
   return (
     <>
-      <section style={{ background: `linear-gradient(135deg, ${BRAND.black} 55%, #2a0e6e 100%)`, borderRadius: 22, padding: 'clamp(28px, 6vw, 56px)', color: BRAND.white, marginBottom: 22 }}>
-        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 3, color: '#5fd3e8', textTransform: 'uppercase', marginBottom: 12 }}>Western Mounted Games &amp; horse knowledge</div>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 'clamp(32px, 6vw, 54px)', fontWeight: 900, lineHeight: 1.08, margin: '0 0 14px', letterSpacing: -1 }}>The Laska Legacy<br />Weekly Quiz</h1>
-        <p style={{ fontSize: 17, lineHeight: 1.6, color: 'rgba(255,255,255,0.78)', maxWidth: 560, margin: '0 0 22px' }}>
-          Ten questions. Four options each. Fifteen seconds a question. Easy to hard, one go a week, free to play.
-        </p>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: 'rgba(255,255,255,0.1)', borderRadius: 999, padding: '9px 16px', fontSize: 14, fontWeight: 700, marginBottom: 22 }}>
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: data.hasQuiz ? '#4ade80' : '#fbbf24' }} />
-          {data.hasQuiz ? `This week’s quiz is live · closes Sunday night` : `Next quiz opens Monday ${fmtWeek(data.nextWeek.start).split(' –')[0].replace('Mon ', '')}`}
+      <section style={{ background: BRAND.black, borderRadius: 22, padding: 'clamp(26px, 6vw, 52px)', color: BRAND.white, marginBottom: 8, display: 'grid', gap: 28, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'center' }}>
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2.4, color: BRAND.tealBright, textTransform: 'uppercase', marginBottom: 12 }}>The Laska Legacy Weekly Quiz</div>
+          <h1 style={{ fontFamily: DISPLAY, fontSize: 'clamp(34px, 7vw, 56px)', fontWeight: 900, lineHeight: 1.04, margin: '0 0 16px', letterSpacing: -1.2 }}>Think you know your rulebook?</h1>
+          <p style={{ fontSize: 17, lineHeight: 1.55, color: 'rgba(255,255,255,0.8)', maxWidth: 480, margin: '0 0 20px' }}>
+            Ten questions on Western Mounted Games and horse know-how, easy to tough. Fifteen seconds each, four options, one go a week. Your score goes on the public scoreboard.
+          </p>
+          <p style={{ fontSize: 15, fontWeight: 700, margin: '0 0 22px', color: data.hasQuiz ? '#86efac' : '#fcd34d' }}>
+            {data.hasQuiz
+              ? (data.board?.total ? `This week’s quiz is open. ${data.board.total} rider${data.board.total === 1 ? ' is' : 's are'} home already.` : 'This week’s quiz is open. Nobody is home yet, so the top spot is free.')
+              : `Next quiz opens Monday ${fmtWeek(data.nextWeek.start).split(' –')[0].replace('Mon ', '')}.`}
+          </p>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <button style={btn(BRAND.teal)} onClick={() => jump('signup')}>Sign up to play</button>
+            <button style={{ ...btn('transparent'), border: '2px solid rgba(255,255,255,0.4)' }} onClick={() => jump('login')}>I have a profile</button>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <button style={btn(BRAND.teal)} onClick={() => jump('signup')}>Sign up to play</button>
-          <button style={{ ...btn('transparent'), border: '2px solid rgba(255,255,255,0.4)' }} onClick={() => jump('login')}>I have a profile</button>
-        </div>
+        <div style={{ display: 'flex', justifyContent: 'center' }}><CourseGraphic /></div>
       </section>
 
-      <h2 style={{ ...h2, margin: '30px 2px 12px' }}>How it works</h2>
-      <div className="dq-grid" style={{ marginBottom: 24 }}>
-        {STEPS.map(([n, t, d]) => (
-          <div key={n} style={{ ...card, padding: 20 }}>
-            <div style={{ width: 34, height: 34, borderRadius: '50%', background: BRAND.tealLight, color: BRAND.tealDark, fontFamily: DISPLAY, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>{n}</div>
-            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>{t}</div>
-            <div style={{ fontSize: 14, color: BRAND.grey, lineHeight: 1.5 }}>{d}</div>
-          </div>
-        ))}
-      </div>
+      <Champion champion={data.champion} />
+      <Scoreboard board={data.board} weekLabel={data.week.label} hasQuiz={data.hasQuiz} />
+      <RosetteHunt challenge={data.challenge} />
+
+      <h2 style={{ ...h2, margin: '36px 2px 4px', fontSize: 26 }}>How a week works</h2>
+      <Course />
 
       <FairPlay />
 
@@ -149,8 +141,6 @@ function Landing({ data, reload }) {
         <AuthForm mode={mode} onDone={reload} />
       </div>
 
-      <Challenge challenge={data.challenge} />
-      <Leaderboard board={data.board} weekLabel={data.week.label} />
       <LastWeek lastWeek={data.lastWeek} />
     </>
   );
@@ -340,7 +330,7 @@ function PlayerView({ data, setData, reload }) {
           </div>
           {data.streak > 0 && (
             <div style={{ background: BRAND.purpleLight, color: '#3b0f9e', borderRadius: 999, padding: '8px 16px', fontWeight: 800, fontSize: 14 }}>
-              {data.streak} week streak
+              🔥 {data.streak} week streak
             </div>
           )}
         </div>
@@ -353,8 +343,9 @@ function PlayerView({ data, setData, reload }) {
 
       {data.status !== 'in_progress' && (
         <>
-          <Challenge challenge={data.challenge} />
-          <Leaderboard board={data.board} weekLabel={data.week.label} />
+          <Champion champion={data.champion} />
+          <Scoreboard board={data.board} weekLabel={data.week.label} hasQuiz={data.hasQuiz} />
+          <RosetteHunt challenge={data.challenge} />
           <LastWeek lastWeek={data.lastWeek} />
           <Account />
         </>
@@ -426,6 +417,7 @@ function Player({ q, onAnswer, msg, music }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div>
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: BRAND.grey, textTransform: 'uppercase' }}>Question {q.index + 1} of {q.total}</div>
+          <div style={{ fontFamily: DISPLAY, fontSize: 18, fontWeight: 900, color: q.index >= 7 ? BRAND.purple : q.index >= 3 ? BRAND.tealDark : BRAND.green, marginTop: 2 }}>{q.index === 9 ? 'Last pole!' : q.index >= 7 ? 'Final stretch' : q.index >= 3 ? 'Getting tricky' : 'Warm-up'}</div>
           
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
@@ -473,6 +465,8 @@ function Results({ data }) {
   const [note, setNote] = useState('');
   const canvasRef = useRef(null);
   const me = data.board?.me;
+  const shown = useCountUp(r.score);
+  const beat = me && data.board?.total ? data.board.total - me.rank : 0;
 
   useEffect(() => {
     let live = true;
@@ -503,12 +497,19 @@ function Results({ data }) {
 
   return (
     <>
-      <section className="dq-pop" style={{ ...card, textAlign: 'center', padding: 'clamp(22px, 5vw, 36px)', background: `linear-gradient(135deg, ${BRAND.black} 55%, #2a0e6e 100%)`, color: BRAND.white, border: 'none' }}>
-        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 3, color: '#5fd3e8', textTransform: 'uppercase' }}>Your result</div>
-        <div style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 'clamp(72px, 20vw, 120px)', lineHeight: 1, margin: '8px 0' }}>{r.score}<span style={{ fontSize: '0.4em', opacity: 0.6 }}>/10</span></div>
-        <div style={{ display: 'inline-block', background: BRAND.purple, borderRadius: 999, padding: '9px 22px', fontFamily: DISPLAY, fontWeight: 800, fontSize: 18 }}>{r.title}</div>
-        <div style={{ marginTop: 14, fontSize: 15, color: 'rgba(255,255,255,0.75)' }}>
-          {me ? `Rank #${me.rank} of ${data.board.total} this week · ` : ''}{r.seconds}s total
+      <section className="dq-pop" style={{ background: BRAND.black, color: BRAND.white, borderRadius: 20, textAlign: 'center', padding: 'clamp(24px, 5vw, 40px) clamp(16px, 4vw, 32px)' }}>
+        <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2.4, color: BRAND.tealBright, textTransform: 'uppercase' }}>Your ride</div>
+        <div style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 'clamp(76px, 22vw, 124px)', lineHeight: 1, margin: '6px 0 14px', fontVariantNumeric: 'tabular-nums' }}>{shown}<span style={{ fontSize: '0.38em', opacity: 0.55 }}>/10</span></div>
+        <Poles outcomes={outcomes} />
+        <p style={{ margin: '14px 0 20px', fontSize: 15, color: 'rgba(255,255,255,0.72)' }}>{r.score} pole{r.score === 1 ? '' : 's'} standing, {10 - r.score} knocked down</p>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14, background: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: '10px 20px 10px 16px' }}>
+          <Rosette place={r.score >= 8 ? 1 : r.score >= 5 ? 2 : 3} size={34} label={r.score} />
+          <span style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 20, textAlign: 'left' }}>{r.title}</span>
+        </div>
+        <div style={{ marginTop: 16, fontSize: 15, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>
+          {r.seconds}s on the clock{me ? ` · rank #${me.rank} of ${data.board.total}` : ''}
+          {me && beat > 0 ? <><br /><strong style={{ color: BRAND.tealBright }}>You beat {beat} other rider{beat === 1 ? '' : 's'} this week.</strong></> : null}
+          {data.streak > 1 ? <><br />🔥 {data.streak} weeks in a row</> : null}
         </div>
       </section>
 
@@ -545,50 +546,6 @@ function Results({ data }) {
 }
 
 // ─────────────────────────── leaderboard, challenge, last week, account ───────────────────────────
-
-function Leaderboard({ board, weekLabel }) {
-  if (!board) return null;
-  return (
-    <section style={{ ...card, marginTop: 16 }}>
-      <h2 style={h2}>This week’s leaderboard</h2>
-      <p style={{ margin: '0 0 12px', fontSize: 13.5, color: BRAND.grey }}>{weekLabel}. Highest score first, fastest time breaks a tie.</p>
-      {!board.top.length ? <p style={{ color: BRAND.grey, margin: 0 }}>Nobody has finished yet. Be the first!</p> : (
-        <div style={{ display: 'grid', gap: 6 }}>
-          {board.top.map((p) => (
-            <div key={p.rank} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 12, background: p.me ? BRAND.tealLight : BRAND.offWhite, border: `1px solid ${p.me ? BRAND.teal : 'transparent'}` }}>
-              <span style={{ width: 30, fontFamily: DISPLAY, fontWeight: 900, color: p.rank <= 3 ? BRAND.purple : BRAND.grey }}>{p.rank}</span>
-              <span style={{ flex: 1, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.username}{p.me ? ' (you)' : ''}</span>
-              <span style={{ fontSize: 13, color: BRAND.grey }}>{p.seconds}s</span>
-              <span style={{ fontFamily: DISPLAY, fontWeight: 900, minWidth: 44, textAlign: 'right' }}>{p.score}/10</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {board.me && board.me.rank > 10 && <p style={{ margin: '12px 0 0', fontSize: 14, fontWeight: 700 }}>You are #{board.me.rank} of {board.total}.</p>}
-    </section>
-  );
-}
-
-function Challenge({ challenge: c }) {
-  if (!c) return null;
-  return (
-    <section style={{ ...card, marginTop: 16, borderColor: BRAND.teal, background: BRAND.tealLight }}>
-      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: BRAND.tealDark, textTransform: 'uppercase' }}>{c.monthName} challenge</div>
-      <h2 style={{ ...h2, marginTop: 4 }}>{c.title}</h2>
-      <p style={{ margin: '0 0 12px', fontSize: 15.5, lineHeight: 1.5 }}><strong>Prize:</strong> {c.prize}</p>
-      <p style={{ margin: '0 0 12px', fontSize: 14.5, lineHeight: 1.5 }}>Score <strong>{c.minScore}/10 or more</strong> in <strong>{c.minQuizzes}</strong> of this month’s {c.quizzesThisMonth} quizzes to qualify.</p>
-      <div style={{ display: 'flex', gap: 6 }}>
-        {Array.from({ length: c.minQuizzes }, (_, i) => (
-          <span key={i} style={{ flex: 1, maxWidth: 70, height: 10, borderRadius: 5, background: i < c.have ? BRAND.teal : '#b6dde5' }} />
-        ))}
-      </div>
-      <p style={{ margin: '8px 0 0', fontSize: 13.5, fontWeight: 700, color: BRAND.tealDark }}>
-        {c.qualified ? 'You have qualified for the prize draw!' : `${Math.min(c.have, c.minQuizzes)} of ${c.minQuizzes} so far`}
-      </p>
-      {c.winner && <p style={{ margin: '10px 0 0', fontSize: 14.5, fontWeight: 800 }}>Winner: {c.winner}</p>}
-    </section>
-  );
-}
 
 function LastWeek({ lastWeek }) {
   if (!lastWeek) return null;
