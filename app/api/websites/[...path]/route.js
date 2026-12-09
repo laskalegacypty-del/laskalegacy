@@ -12,6 +12,9 @@ import * as reviews from '@/lib/websites/routes/reviews';
 import * as reviewsAdmin from '@/lib/websites/routes/reviews-admin';
 import * as jobsTrack from '@/lib/websites/routes/jobs-track';
 import * as jobsAdmin from '@/lib/websites/routes/jobs-admin';
+import * as pushSubscribe from '@/lib/websites/routes/push-subscribe';
+import * as pushNotify from '@/lib/websites/routes/push-notify';
+import { handle as dqHandle } from '@/lib/dailyquiz/routes';
 
 export const runtime = 'nodejs';
 
@@ -30,10 +33,14 @@ const FIXED = {
   'reviews/admin': reviewsAdmin,
   'jobs/track': jobsTrack,
   'jobs/admin': jobsAdmin,
+  'push/subscribe': pushSubscribe,
+  'push/notify': pushNotify,
 };
 
 function dispatch(method) {
   return async (req, { params }) => {
+    // Weekly Quiz: /api/websites/dq/*
+    if (params.path?.[0] === 'dq') return dqHandle(req, method, params.path.slice(1));
     const path = (params.path || []).join('/');
     let mod = FIXED[path];
     let ctx = { params: {} };

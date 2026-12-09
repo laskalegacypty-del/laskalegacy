@@ -12,6 +12,7 @@ import { postPath, findPost } from "@/lib/blogSlug";
 import AdminWebsites from "@/components/AdminWebsites";
 import AdminTrainingAgreements from "@/components/AdminTrainingAgreements";
 import AdminReviews from "@/components/AdminReviews";
+import AdminDailyQuiz from "@/components/AdminDailyQuiz";
 import AdminJobs from "@/components/AdminJobs";
 import AdminJobAdd from "@/components/AdminJobAdd";
 import InvoiceManager from "@/components/InvoiceManager";
@@ -791,6 +792,8 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
     return subKey;
   }, [ensureCustomSubcategory]);
   const navigate = (p, data) => {
+    // The Daily Quiz is its own page (/dailyquiz), not a tab inside this component.
+    if (p === "dailyquiz") { window.location.href = "/dailyquiz"; return; }
     setPage(p); setMobileMenu(false);
     if (data !== undefined) {
       if (p === "product") setSelectedProduct(data);
@@ -1013,7 +1016,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
     ["home", "Home"], ["shop", "Shop"],
     ...(activeSale ? [["sale", "Sale"]] : []),
     ["horses", "Horses"], ["about", "About"],
-    ["gallery", "Gallery"], ["blog", "Blog"],
+    ["gallery", "Gallery"], ["blog", "Blog"], ["dailyquiz", "Daily Quiz"],
     ["order", "Order"], ["websites", "Websites"], ["contact", "Contact"],
   ];
 
@@ -1596,6 +1599,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
       {/* ADMIN DASHBOARD */}
       {page === "admin" && adminAuth && (
         <AdminDashboard
+          adminPass={adminPass}
           counts={{
             "admin-products": products.length, "admin-orders": orders.length, "admin-stall": stallItems.length,
             "admin-horses": horses.length, "admin-blog": blogPosts.length, "admin-gallery": gallery.length,
@@ -1866,6 +1870,9 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
       )}
       {page === "admin-websites" && adminAuth && (
         <AdminWebsites password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
+      )}
+      {page === "admin-dailyquiz" && adminAuth && (
+        <AdminDailyQuiz password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
       )}
 
       {page === "admin-quiz" && adminAuth && (
@@ -3516,9 +3523,9 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite, onOpen
     showToast("Changes saved");
   };
 
-  const markInvoiced = async () => {
+  const markInvoiced = async (extra = {}) => {
     try {
-      await onUpdate({ ...order, items, courier, courierFee, discount, notes, total, status: "invoiced" });
+      await onUpdate({ ...order, ...extra, items, courier, courierFee, discount, notes, total, status: "invoiced" });
     } catch (err) {
       console.error(err); showToast("Invoice opened, but saving the status failed");
     }
@@ -3542,9 +3549,28 @@ function OrderDetailPage({ order, onUpdate, onBack, showToast, logoWhite, onOpen
       const grand = Math.round(total * 100) / 100;
       const d = order.date ? new Date(order.date) : new Date();
       const iso = (isNaN(d) ? new Date() : d).toISOString().slice(0, 10);
+      // Go through the same pipeline as /invoice: manual invoice number sequence,
+      // a manual_invoices record (so it shows up with the rest + digital link), same PDF.
       const { buildAndDownloadInvoicePdf } = await import("@/lib/invoicePdf");
-      await buildAndDownloadInvoicePdf(order.invoiceNumber || order.invoice_number || "", lines, grand, iso, order.client || {});
-      await markInvoiced();
+      const customer = { name: order.client?.name, phone: order.client?.phone, email: order.client?.email };
+      const current = String(order.invoiceNumber || order.invoice_number || "");
+      let existing = null;
+      if (/^\d+$/.test(current)) {
+        existing = (await db.loadManualInvoices()).find(m => String(m.invoice_number) === current) || null;
+      }
+      let number, invoiceDate, linked = {};
+      if (existing) {
+        number = existing.invoice_number; invoiceDate = existing.invoice_date;
+        await buildAndDownloadInvoicePdf(number, lines, grand, invoiceDate, customer);
+        await db.updateManualInvoice(existing.id, { items: lines, total: grand, customerName: customer.name, customerPhone: customer.phone, customerEmail: customer.email });
+      } else {
+        number = await db.getNextManualInvoiceNumber();
+        invoiceDate = new Date().toISOString().slice(0, 10);
+        await buildAndDownloadInvoicePdf(number, lines, grand, invoiceDate, customer);
+        await db.createManualInvoice({ invoiceNumber: number, invoiceDate, items: lines, total: grand, customerName: customer.name, customerPhone: customer.phone, customerEmail: customer.email });
+        linked = { invoiceNumber: String(number), invoice_number: String(number) };
+      }
+      await markInvoiced(linked);
     } catch (err) {
       console.error(err); showToast("Error generating invoice: " + (err.message || "unknown"));
     } finally {

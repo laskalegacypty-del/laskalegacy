@@ -1,3 +1,6 @@
 {
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "crons": [
+    { "path": "/api/websites/dq/cron/release", "schedule": "0 4 * * 1" }
+  ]
 }

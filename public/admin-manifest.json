@@ -1,0 +1,16 @@
+{
+  "name": "Laska Legacy Admin",
+  "short_name": "Laska Admin",
+  "description": "Manage Laska Legacy from your phone",
+  "id": "/admin",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f8fa",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "/logo-icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "/logo-icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import AdminPhoneCard from './AdminPhoneCard';
+import { DailyQuizDashboardCard } from './AdminDailyQuiz';
 
 const BRAND = {
   teal: '#0097b2', purple: '#5e17eb', black: '#000000', white: '#ffffff',
@@ -87,6 +89,7 @@ export const NAV_GROUPS = [
   {
     title: 'Quiz',
     items: [
+      { key: 'admin-dailyquiz', icon: 'help', label: 'Daily Quiz', desc: 'The weekly quiz for players: questions, schedule, promo picture, players and the monthly prize.' },
       { key: 'admin-quiz', icon: 'help', label: 'Quiz Questions', desc: 'The questions for the WMG quiz.' },
       { key: 'admin-quiz-draw', icon: 'ticket', label: 'Lucky Draw', desc: 'Everyone who entered, and picking a winner.' },
     ],
@@ -282,7 +285,7 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-export function AdminDashboard({ counts, attention, onNavigate, onSignOut }) {
+export function AdminDashboard({ counts, attention, onNavigate, onSignOut, adminPass }) {
   const today = new Date().toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const quick = [
@@ -324,6 +327,10 @@ export function AdminDashboard({ counts, attention, onNavigate, onSignOut }) {
           ))}
         </div>
       )}
+
+      <DailyQuizDashboardCard password={adminPass} onOpen={() => onNavigate('admin-dailyquiz')} />
+
+      <AdminPhoneCard password={adminPass} />
 
       {/* Quick actions */}
       <h2 style={sectionTitle}>Quick actions</h2>
