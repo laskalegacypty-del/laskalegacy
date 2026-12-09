@@ -54,6 +54,7 @@ export const NAV_GROUPS = [
     items: [
       { key: 'admin-products', icon: 'bag', label: 'Products', desc: 'Your shop items. Add new ones, change prices and photos.' },
       { key: 'admin-orders', icon: 'receipt', label: 'Orders & Invoices', desc: 'Orders your clients placed. Turn them into invoices.' },
+      { key: 'admin-invoices', icon: 'receipt', label: 'Invoices', desc: 'Build invoices, download the PDF, mark them paid and create jobs.' },
       { key: 'admin-sale', icon: 'tag', label: 'Sale', desc: 'Run a discount on chosen items and end it when you are done.' },
     ],
   },
@@ -288,7 +289,7 @@ export function AdminDashboard({ counts, attention, onNavigate, onSignOut }) {
     { label: 'Add a product', action: () => onNavigate('admin-edit', { id: '', name: '', category: 'bridles', subcategory: '', price: '', description: '', images: [], featured: false }), icon: 'bag' },
     { label: 'Write a blog post', action: () => onNavigate('admin-blog-edit', { id: '', title: '', excerpt: '', body: '', coverImage: '', images: [], videos: [], published: true }), icon: 'pen' },
     { label: 'Start a stall event', action: () => onNavigate('admin-stall-event-new'), icon: 'clipboard' },
-    { label: 'Create an invoice', action: () => window.open('/invoice', '_blank'), icon: 'receipt' },
+    { label: 'Create an invoice', action: () => onNavigate('admin-invoices'), icon: 'receipt' },
   ];
 
   const card = { background: BRAND.white, border: `1px solid ${BRAND.greyLight}`, borderRadius: 16, padding: 20 };

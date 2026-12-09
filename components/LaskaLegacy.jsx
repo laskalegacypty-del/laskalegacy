@@ -14,6 +14,7 @@ import AdminTrainingAgreements from "@/components/AdminTrainingAgreements";
 import AdminReviews from "@/components/AdminReviews";
 import AdminJobs from "@/components/AdminJobs";
 import AdminJobAdd from "@/components/AdminJobAdd";
+import InvoiceManager from "@/components/InvoiceManager";
 import ReviewsPanel, { ReviewsBadge } from "@/components/ReviewsPanel";
 import { AdminLogin, AdminSidebar, AdminDashboard } from "@/components/AdminChrome";
 
@@ -579,6 +580,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
   const [customSubcategories, setCustomSubcategories] = useState({});
   const [adminChecked, setAdminChecked] = useState(!adminMode);
   const [apiCounts, setApiCounts] = useState({ training: null, briefs: null, reviews: null });
+  const [jobPrefill, setJobPrefill] = useState(null); // invoice number passed from Invoices to Add Job
 
   // Admin stays signed in for this browser tab only (cleared when the tab closes or you sign out).
   useEffect(() => {
@@ -1841,8 +1843,11 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
       {page === "admin-training" && adminAuth && (
         <AdminTrainingAgreements password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
       )}
+      {page === "admin-invoices" && adminAuth && (
+        <InvoiceManager embedded onBack={() => navigate("admin")} onCreateJob={(inv) => { setJobPrefill(inv.invoice_number); navigate("admin-job-add"); }} />
+      )}
       {page === "admin-job-add" && adminAuth && (
-        <AdminJobAdd password={adminPass} onBack={() => navigate("admin")} onGoToProgress={() => navigate("admin-jobs")} showToast={showToast} />
+        <AdminJobAdd password={adminPass} prefill={jobPrefill} onConsumePrefill={() => setJobPrefill(null)} onBack={() => navigate("admin")} onGoToProgress={() => navigate("admin-jobs")} showToast={showToast} />
       )}
       {page === "admin-jobs" && adminAuth && (
         <AdminJobs password={adminPass} onBack={() => navigate("admin")} onGoToAdd={() => navigate("admin-job-add")} showToast={showToast} />
