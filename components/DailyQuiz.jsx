@@ -7,26 +7,9 @@ import { BRAND, DISPLAY } from '@/lib/dailyquiz/theme';
 import { Scoreboard, Champion, RosetteHunt, CourseGraphic, Course, Poles, Rosette, FloatingRosettes, useReveal, useCountUp } from './DailyQuizFun';
 import { tick, lock, timeUp } from '@/lib/dailyquiz/sound';
 import { useMotion, loadMotion, reducedMotion } from '@/lib/dailyquiz/motion';
-
-async function api(path, { method = 'GET', body } = {}) {
-  try {
-    const res = await fetch(`/api/websites/dq/${path}`, {
-      method, credentials: 'same-origin',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, status: res.status, error: data.error || 'Something went wrong. Please try again.' };
-    return { ok: true, data };
-  } catch {
-    return { ok: false, status: 0, error: 'No connection. Check your signal and try again.' };
-  }
-}
-
-const card = { background: BRAND.white, border: `1px solid ${BRAND.greyLight}`, borderRadius: 18, padding: 24 };
-const h2 = { fontFamily: DISPLAY, fontSize: 22, fontWeight: 800, margin: '0 0 6px', color: BRAND.black };
-const btn = (bg = BRAND.black, color = BRAND.white) => ({ padding: '15px 26px', minHeight: 50, borderRadius: 12, border: 'none', background: bg, color, fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' });
-const input = { width: '100%', boxSizing: 'border-box', padding: '13px 14px', minHeight: 48, borderRadius: 10, border: `1.5px solid ${BRAND.greyLight}`, fontSize: 16, fontFamily: 'inherit', background: BRAND.white, color: BRAND.black };
+import { api, card, h2, btn, input } from '@/lib/dailyquiz/ui';
+import { NavBar, NextQuizPane, StatsRow, HistoryPane } from './DailyQuizHub';
+import { Sk, PageSkeleton, QuestionSkeleton, HistorySkeleton } from './DailyQuizSkeleton';
 
 // ─────────────────────────── page shell ───────────────────────────
 
@@ -34,7 +17,8 @@ export default function DailyQuiz() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (blank) => {
+    if (blank === true) setData(null); // show the skeleton while a fresh login or logout loads
     const r = await api('home');
     if (r.ok) { setData(r.data); setError(''); } else setError(r.error);
   }, []);
@@ -42,7 +26,7 @@ export default function DailyQuiz() {
 
   async function logout() {
     await api('logout', { method: 'POST' });
-    await load();
+    await load(true);
     window.scrollTo?.({ top: 0 });
   }
 
@@ -59,20 +43,27 @@ export default function DailyQuiz() {
         .dq-pop { animation: dqPop .4s ease both; }
         @media (prefers-reduced-motion: reduce) { .dq-pop { animation: none; } .dq-opt { transition: none; } }
         .dq-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-        .dq-root button:not(:disabled):not(.dq-opt) { transition: transform .18s cubic-bezier(.175,.885,.32,1.275), filter .15s; }
-        .dq-root button:not(:disabled):not(.dq-opt):hover { transform: translateY(-1px) scale(1.025); }
-        .dq-root button:not(:disabled):not(.dq-opt):active { transform: scale(.94); transition-duration: .08s; }
+        .dq-root button:not(:disabled):not(.dq-opt):not(.dq-tab) { transition: transform .18s cubic-bezier(.175,.885,.32,1.275), filter .15s; }
+        .dq-root button:not(:disabled):not(.dq-opt):not(.dq-tab):hover { transform: translateY(-1px) scale(1.025); }
+        .dq-root button:not(:disabled):not(.dq-opt):not(.dq-tab):active { transform: scale(.94); transition-duration: .08s; }
         @keyframes dqRipple { 0% { box-shadow: 0 0 0 0 rgba(0,151,178,.6); } 70%, 100% { box-shadow: 0 0 0 16px rgba(0,151,178,0); } }
         .dq-cta { animation: dqRipple 2.4s ease-out 1.6s infinite; }
         .dq-row { transition: transform .18s cubic-bezier(.2,0,0,1); }
         .dq-row:hover { transform: translateX(5px); }
         @media (max-width: 640px) { .dq-float { display: none; } }
+        .dq-sk { background: linear-gradient(90deg, #e9ecef 25%, #f6f7f9 50%, #e9ecef 75%); background-size: 300% 100%; animation: dqShimmer 1.5s ease-in-out infinite; }
+        .dq-sk.dark { background: linear-gradient(90deg, #1b1b1b 25%, #2d2d2d 50%, #1b1b1b 75%); background-size: 300% 100%; }
+        @keyframes dqShimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+        @keyframes dqSec { from { transform: translateY(-6px); opacity: .45; } to { transform: none; opacity: 1; } }
+        .dq-sec { animation: dqSec .35s cubic-bezier(.2,0,0,1) both; }
+        .dq-navscroll::-webkit-scrollbar { display: none; }
+        .dq-tab:focus-visible { outline: 2px solid ${BRAND.teal}; outline-offset: -2px; }
         @keyframes dqTick { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
         .dq-tick { display: inline-block; animation: dqTick .4s cubic-bezier(.3,1.6,.5,1) both; }
         @keyframes dqDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
         .dq-draw { animation: dqDraw 2.4s ease-out .3s both; }
         @media (max-width: 440px) { .dq-minipoles { display: none; } }
-        @media (prefers-reduced-motion: reduce) { .dq-draw, .dq-tick, .dq-cta { animation: none; } .dq-root button { transition: none !important; } }
+        @media (prefers-reduced-motion: reduce) { .dq-draw, .dq-tick, .dq-cta, .dq-sk, .dq-sec { animation: none; } .dq-nav span { transition: none !important; } .dq-root button { transition: none !important; } }
         .dq-link { background: none; border: none; padding: 0; color: ${BRAND.teal}; font-weight: 700; cursor: pointer; font-family: inherit; font-size: inherit; text-decoration: underline; }
       `}</style>
 
@@ -94,13 +85,13 @@ export default function DailyQuiz() {
         {error && !data && (
           <div style={{ ...card, textAlign: 'center' }}>
             <p style={{ color: BRAND.red, fontWeight: 700, margin: '0 0 14px' }}>{error}</p>
-            <button style={btn()} onClick={load}>Try again</button>
+            <button style={btn()} onClick={() => load(true)}>Try again</button>
           </div>
         )}
-        {!data && !error && <p style={{ textAlign: 'center', color: BRAND.grey, padding: 60 }}>Loading…</p>}
+        {!data && !error && <PageSkeleton />}
         {data && (data.player
-          ? <PlayerView data={data} setData={setData} reload={load} />
-          : <Landing data={data} reload={load} />)}
+          ? <PlayerView data={data} setData={setData} reload={() => load()} onLogout={logout} />
+          : <Landing data={data} reload={() => load(true)} />)}
       </main>
     </div>
   );
@@ -322,12 +313,37 @@ function MusicToggle({ music, compact }) {
 
 // ─────────────────────────── signed in ───────────────────────────
 
-function PlayerView({ data, setData, reload }) {
+function PlayerView({ data, setData, reload, onLogout }) {
   const [msg, setMsg] = useState('');
   const [starting, setStarting] = useState(false);
   const music = useQuizMusic(data.status === 'in_progress' || starting);
-  const root = useRef(null);
-  useReveal(root, [data.status]);
+  const finished = data.status === 'finished' && !!data.result;
+
+  const TABS = ['home', 'ride', 'board', 'history', 'account'];
+  const [tab, setTab] = useState(() => { const h = typeof window !== 'undefined' ? window.location.hash.slice(1) : ''; return TABS.includes(h) ? h : 'home'; });
+  const active = tab === 'ride' && !finished ? 'home' : tab;
+  const tabs = [
+    { id: 'home', label: 'Home', icon: 'home' },
+    ...(finished ? [{ id: 'ride', label: 'My result', icon: 'ride' }] : []),
+    { id: 'board', label: 'Leaderboard', icon: 'board' },
+    { id: 'history', label: 'History', icon: 'history' },
+    { id: 'account', label: 'Account', icon: 'account' },
+  ];
+  function go(id) {
+    setTab(id);
+    try { window.history.replaceState(null, '', '#' + id); } catch { /* the address bar is not essential */ }
+    window.scrollTo?.({ top: 0 });
+  }
+
+  // History is fetched the first time the tab opens (and again after a quiz is finished).
+  const [hist, setHist] = useState(null);
+  const [histErr, setHistErr] = useState('');
+  const loadHist = useCallback(async () => {
+    setHistErr('');
+    const r = await api('history');
+    if (r.ok) setHist(r.data); else setHistErr(r.error);
+  }, []);
+  useEffect(() => { if (active === 'history' && !hist && !histErr) loadHist(); }, [active, hist, histErr, loadHist]);
 
   async function start() {
     music.prime();
@@ -344,41 +360,56 @@ function PlayerView({ data, setData, reload }) {
     if (!r.ok) { setMsg(r.error); return false; }
     setMsg('');
     const j = r.data;
-    if (j.status === 'finished') setData((d) => ({ ...d, status: 'finished', question: null, result: j.result, streak: j.streak ?? d.streak, board: j.board ?? d.board, justFinished: true }));
-    else setData((d) => ({ ...d, status: 'in_progress', question: j.question }));
+    if (j.status === 'finished') {
+      setHist(null);
+      setTab('ride');
+      setData((d) => ({ ...d, status: 'finished', question: null, result: j.result, streak: j.streak ?? d.streak, board: j.board ?? d.board, stats: j.stats ?? d.stats, justFinished: true }));
+    } else setData((d) => ({ ...d, status: 'in_progress', question: j.question }));
     return true;
   }
 
+  if (data.status === 'in_progress' && data.question) return <Player key={data.question.index} q={data.question} onAnswer={submitAnswer} msg={msg} music={music} />;
+  if (starting) return <QuestionSkeleton />;
+
   return (
-    <div ref={root}>
-      {data.status !== 'in_progress' && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '0 2px 16px' }}>
-          <div>
-            <div style={{ fontSize: 13, color: BRAND.grey, fontWeight: 600 }}>{data.week.label}</div>
-            <h1 style={{ fontFamily: DISPLAY, fontSize: 28, fontWeight: 900, margin: '2px 0 0' }}>Hi, {data.player.username}</h1>
-          </div>
-          {data.streak > 0 && (
-            <div style={{ background: BRAND.purpleLight, color: '#3b0f9e', borderRadius: 999, padding: '8px 16px', fontWeight: 800, fontSize: 14 }}>
-              🔥 {data.streak} week streak
-            </div>
-          )}
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '0 2px 16px' }}>
+        <div>
+          <div style={{ fontSize: 13, color: BRAND.grey, fontWeight: 600 }}>{data.week.label}</div>
+          <h1 style={{ fontFamily: DISPLAY, fontSize: 28, fontWeight: 900, margin: '2px 0 0' }}>Hi, {data.player.username}</h1>
         </div>
-      )}
+        {data.streak > 0 && (
+          <div style={{ background: BRAND.purpleLight, color: '#3b0f9e', borderRadius: 999, padding: '8px 16px', fontWeight: 800, fontSize: 14 }}>
+            🔥 {data.streak} week streak
+          </div>
+        )}
+      </div>
 
-      {data.status === 'none' && <NoQuiz data={data} />}
-      {data.status === 'not_started' && <StartCard data={data} onStart={start} busy={starting} msg={msg} music={music} />}
-      {data.status === 'in_progress' && data.question && <Player key={data.question.index} q={data.question} onAnswer={submitAnswer} msg={msg} music={music} />}
-      {data.status === 'finished' && data.result && <Results data={data} />}
+      <NavBar tabs={tabs} active={active} onChange={go} />
 
-      {data.status !== 'in_progress' && (
-        <>
-          <div className="dq-reveal"><Champion champion={data.champion} /></div>
-          <Scoreboard board={data.board} weekLabel={data.week.label} hasQuiz={data.hasQuiz} />
-          <RosetteHunt challenge={data.challenge} />
-          <div className="dq-reveal"><LastWeek lastWeek={data.lastWeek} /></div>
-          <div className="dq-reveal"><Account /></div>
-        </>
-      )}
+      <div key={active} className="dq-pop">
+        {active === 'home' && (
+          <>
+            {data.status === 'not_started' && <StartCard data={data} onStart={start} busy={starting} msg={msg} music={music} />}
+            {data.status !== 'not_started' && <NextQuizPane data={data} onReview={() => go('ride')} onDone={reload} />}
+            <StatsRow stats={data.stats} streak={data.streak} />
+            <RosetteHunt challenge={data.challenge} />
+          </>
+        )}
+        {active === 'ride' && finished && <Results data={data} />}
+        {active === 'board' && (
+          <>
+            <Scoreboard board={data.board} weekLabel={data.week.label} hasQuiz={data.hasQuiz} />
+            <Champion champion={data.champion} />
+          </>
+        )}
+        {active === 'history' && (hist
+          ? <HistoryPane hist={hist} streak={data.streak} onPlay={() => go('home')}><LastWeek lastWeek={data.lastWeek} /></HistoryPane>
+          : histErr
+            ? <section style={{ ...card, textAlign: 'center' }}><p style={{ color: BRAND.red, fontWeight: 700, margin: '0 0 14px' }}>{histErr}</p><button style={btn()} onClick={loadHist}>Try again</button></section>
+            : <HistorySkeleton />)}
+        {active === 'account' && <Account username={data.player.username} onLogout={onLogout} />}
+      </div>
     </div>
   );
 }
@@ -633,7 +664,7 @@ function Results({ data }) {
       <section style={{ ...card, marginTop: 16, textAlign: 'center' }}>
         <h2 style={h2}>Share your result</h2>
         <p style={{ margin: '0 0 16px', fontSize: 14, color: BRAND.grey }}>A Laska Legacy picture, made for WhatsApp Status and Instagram Stories.</p>
-        {img ? <img src={img} alt={`Your score: ${r.score} out of 10`} style={{ display: 'block', margin: '0 auto', width: 'min(260px, 70%)', borderRadius: 14, boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }} /> : <p style={{ color: BRAND.grey }}>Making your picture…</p>}
+        {img ? <img src={img} alt={`Your score: ${r.score} out of 10`} style={{ display: 'block', margin: '0 auto', width: 'min(260px, 70%)', borderRadius: 14, boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }} /> : <Sk w="min(260px, 70%)" h="auto" r={14} style={{ aspectRatio: '9 / 16', margin: '0 auto' }} />}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 18 }}>
           <button style={btn(BRAND.teal)} onClick={share} disabled={!img}>Share picture</button>
           <button style={{ ...btn(BRAND.white, BRAND.black), border: `2px solid ${BRAND.black}` }} onClick={copy}>Copy text</button>
@@ -664,7 +695,7 @@ function LastWeek({ lastWeek }) {
   );
 }
 
-function Account() {
+function Account({ username, onLogout }) {
   const [f, setF] = useState({ current: '', next: '' });
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -677,16 +708,21 @@ function Account() {
     setF({ current: '', next: '' }); setNote('Password changed.');
   }
   return (
-    <section style={{ ...card, marginTop: 16 }}>
-      <details>
-        <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 17, fontFamily: DISPLAY }}>Change my password</summary>
+    <>
+      <section style={card}>
+        <h2 style={h2}>Your account</h2>
+        <p style={{ margin: '0 0 16px', color: BRAND.grey }}>Signed in as <strong style={{ color: BRAND.black }}>{username}</strong>.</p>
+        <button style={{ ...btn(BRAND.white, BRAND.black), border: `2px solid ${BRAND.black}` }} onClick={onLogout}>Log out</button>
+      </section>
+      <section style={{ ...card, marginTop: 16 }}>
+        <h2 style={h2}>Change my password</h2>
         <form onSubmit={save} style={{ display: 'grid', gap: 10, marginTop: 14, maxWidth: 380 }}>
           <input className="dq-input" style={input} type="password" placeholder="Current password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
           <input className="dq-input" style={input} type="password" placeholder="New password (6+ characters)" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
           <button style={btn()} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
           {note && <p role="status" style={{ margin: 0, fontSize: 14, fontWeight: 700, color: note === 'Password changed.' ? BRAND.green : BRAND.red }}>{note}</p>}
         </form>
-      </details>
-    </section>
+      </section>
+    </>
   );
 }
