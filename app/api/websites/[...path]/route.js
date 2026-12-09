@@ -10,6 +10,8 @@ import * as trainingList from '@/lib/websites/routes/training-list';
 import * as trainingItem from '@/lib/websites/routes/training-item';
 import * as reviews from '@/lib/websites/routes/reviews';
 import * as reviewsAdmin from '@/lib/websites/routes/reviews-admin';
+import * as jobsTrack from '@/lib/websites/routes/jobs-track';
+import * as jobsAdmin from '@/lib/websites/routes/jobs-admin';
 
 export const runtime = 'nodejs';
 
@@ -26,6 +28,8 @@ const FIXED = {
   'training/list': trainingList,
   'reviews': reviews,
   'reviews/admin': reviewsAdmin,
+  'jobs/track': jobsTrack,
+  'jobs/admin': jobsAdmin,
 };
 
 function dispatch(method) {
@@ -41,6 +45,9 @@ function dispatch(method) {
       ctx = { params: { id: params.path[1] } };
     } else if (!mod && params.path?.length === 3 && params.path[0] === 'reviews' && params.path[1] === 'admin') {
       mod = reviewsAdmin;
+      ctx = { params: { id: params.path[2] } };
+    } else if (!mod && params.path?.length === 3 && params.path[0] === 'jobs' && params.path[1] === 'admin') {
+      mod = jobsAdmin;
       ctx = { params: { id: params.path[2] } };
     }
     const handler = mod?.[method];

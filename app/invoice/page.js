@@ -146,6 +146,19 @@ export default function InvoicePage() {
     }
   };
 
+  const handleTogglePaid = async (inv) => {
+    const markPaid = !inv.paid_at;
+    if (!markPaid && !confirm(`Mark Invoice #${inv.invoice_number} as unpaid again?`)) return;
+    try {
+      const saved = await db.setManualInvoicePaid(inv.id, markPaid);
+      setHistory(prev => prev.map(h => h.id === saved.id ? saved : h));
+      showToast(markPaid ? `Invoice #${inv.invoice_number} marked as paid` : `Invoice #${inv.invoice_number} marked as unpaid`);
+    } catch (err) {
+      console.error(err);
+      showToast("Couldn't update paid status. Has migration 027 been run?");
+    }
+  };
+
   const handleEditInvoice = (inv) => {
     if (items.length > 0 && !editingInvoice) {
       if (!confirm("This will replace the items you're currently working on. Continue?")) return;
@@ -321,12 +334,23 @@ export default function InvoicePage() {
               {history.slice(0, 15).map(inv => (
                 <div key={inv.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: BRAND.white, borderRadius: 10, border: `1px solid ${BRAND.greyLight}`, padding: "12px 14px", marginBottom: 8, gap: 10 }}>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: BRAND.black }}>Invoice #{inv.invoice_number}{inv.customer_name ? ` — ${inv.customer_name}` : ""}</div>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: BRAND.black }}>
+                      Invoice #{inv.invoice_number}{inv.customer_name ? ` — ${inv.customer_name}` : ""}
+                      {inv.paid_at && <span style={{ marginLeft: 8, background: "#dcfce7", color: "#15803d", fontSize: 10, fontWeight: 800, letterSpacing: 0.5, textTransform: "uppercase", padding: "2px 8px", borderRadius: 100, verticalAlign: "middle" }}>Paid</span>}
+                    </div>
                     <div style={{ fontSize: 12, color: BRAND.grey }}>
                       {new Date(inv.invoice_date).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} {"·"} {formatZAR(inv.total)} {"·"} {(inv.items || []).length} item{(inv.items || []).length !== 1 ? "s" : ""}
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <button
+                      onClick={() => handleTogglePaid(inv)}
+                      style={inv.paid_at
+                        ? { padding: "8px 14px", borderRadius: 100, border: `1px solid ${BRAND.greyLight}`, background: BRAND.white, color: BRAND.grey, fontSize: 12, fontWeight: 700, cursor: "pointer" }
+                        : { padding: "8px 14px", borderRadius: 100, border: "none", background: "#16a34a", color: BRAND.white, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                    >
+                      {inv.paid_at ? "Unpay" : "Mark as paid"}
+                    </button>
                     {inv.share_token && (
                       <button
                         onClick={() => handleCopyLink(inv)}

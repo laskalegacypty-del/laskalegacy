@@ -76,6 +76,7 @@ export const NAV_GROUPS = [
   {
     title: 'Clients',
     items: [
+      { key: 'admin-jobs', icon: 'clipboard', label: 'Jobs & Tracking', desc: 'Jobs from paid invoices. Update progress and add the Courier Guy waybill.' },
       { key: 'admin-training', icon: 'contract', label: 'Training Contracts', desc: 'Signed training agreements. Review, approve or decline.' },
       { key: 'admin-websites', icon: 'globe', label: 'Website Briefs', desc: 'R500 one page website requests from clients.' },
       { key: 'admin-reviews', icon: 'star', label: 'Reviews', desc: 'Customer reviews from /review. Approve them to show on the site.' },

@@ -12,6 +12,7 @@ import { postPath, findPost } from "@/lib/blogSlug";
 import AdminWebsites from "@/components/AdminWebsites";
 import AdminTrainingAgreements from "@/components/AdminTrainingAgreements";
 import AdminReviews from "@/components/AdminReviews";
+import AdminJobs from "@/components/AdminJobs";
 import ReviewsPanel, { ReviewsBadge } from "@/components/ReviewsPanel";
 import { AdminLogin, AdminSidebar, AdminDashboard } from "@/components/AdminChrome";
 
@@ -1838,6 +1839,9 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
       {/* ADMIN WMG QUIZ — list */}
       {page === "admin-training" && adminAuth && (
         <AdminTrainingAgreements password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
+      )}
+      {page === "admin-jobs" && adminAuth && (
+        <AdminJobs password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
       )}
       {page === "admin-reviews" && adminAuth && (
         <AdminReviews password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
