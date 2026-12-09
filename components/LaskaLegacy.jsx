@@ -13,6 +13,7 @@ import AdminWebsites from "@/components/AdminWebsites";
 import AdminTrainingAgreements from "@/components/AdminTrainingAgreements";
 import AdminReviews from "@/components/AdminReviews";
 import AdminJobs from "@/components/AdminJobs";
+import AdminJobAdd from "@/components/AdminJobAdd";
 import ReviewsPanel, { ReviewsBadge } from "@/components/ReviewsPanel";
 import { AdminLogin, AdminSidebar, AdminDashboard } from "@/components/AdminChrome";
 
@@ -1840,8 +1841,11 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
       {page === "admin-training" && adminAuth && (
         <AdminTrainingAgreements password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
       )}
+      {page === "admin-job-add" && adminAuth && (
+        <AdminJobAdd password={adminPass} onBack={() => navigate("admin")} onGoToProgress={() => navigate("admin-jobs")} showToast={showToast} />
+      )}
       {page === "admin-jobs" && adminAuth && (
-        <AdminJobs password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />
+        <AdminJobs password={adminPass} onBack={() => navigate("admin")} onGoToAdd={() => navigate("admin-job-add")} showToast={showToast} />
       )}
       {page === "admin-reviews" && adminAuth && (
         <AdminReviews password={adminPass} onBack={() => navigate("admin")} showToast={showToast} />

@@ -1,125 +1,204 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { BRAND, inputStyle } from '@/components/websites/ui';
-import { JOB_STAGES, stageLabel, overallStage, orderLabel, DEFAULT_COURIER, courierTrackUrl } from '@/lib/jobs';
+import * as db from '@/lib/supabase';
+import {
+  JOB_STAGES, QUICK_COMMENTS, DEFAULT_COURIER, stageLabel, overallStage, invoiceLabel, courierTrackUrl, itemLineTotal, zar,
+} from '@/lib/jobs';
 
-const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
-const zar = (n) => 'R' + Number(n || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
+const fmtDateTime = (iso) => new Date(iso).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const STAGE_COLOR = { received: BRAND.grey, in_progress: BRAND.purple, quality_check: '#d97706', ready: BRAND.teal, shipped: '#2563eb', delivered: '#16a34a' };
 
-function Pill({ stage }) {
-  const c = STAGE_COLOR[stage] || BRAND.grey;
-  return <span style={{ background: `${c}18`, color: c, fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase', padding: '3px 10px', borderRadius: 100, whiteSpace: 'nowrap' }}>{stageLabel(stage)}</span>;
-}
+const cell = { padding: '10px 12px', borderBottom: `1px solid ${BRAND.greyLight}`, verticalAlign: 'middle', fontSize: 14 };
+const head = { ...cell, fontSize: 11, fontWeight: 700, letterSpacing: 1, color: BRAND.grey, textTransform: 'uppercase', textAlign: 'left', background: BRAND.offWhite, position: 'sticky', top: 0 };
+const compact = { ...inputStyle(), minHeight: 40, padding: '8px 10px', fontSize: 14 };
 
 function Label({ children }) {
   return <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: BRAND.grey, textTransform: 'uppercase', marginBottom: 4 }}>{children}</div>;
 }
 
-function JobCard({ job, api, onChange, onDelete, showToast }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(job);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => setDraft(job), [job]);
-
-  const dirty = JSON.stringify(draft) !== JSON.stringify(job);
-  const stage = overallStage(draft.items);
-  const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
-  const setItem = (i, patch) => set({ items: draft.items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)) });
-  const copy = (text, msg) => navigator.clipboard?.writeText(text).then(() => showToast(msg)).catch(() => window.prompt('Copy:', text));
-
-  async function save() {
-    setSaving(true);
-    try {
-      const { job: saved } = await api(`/api/websites/jobs/admin/${job.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          reference: draft.reference, title: draft.title, items: draft.items, courier: draft.courier || DEFAULT_COURIER,
-          waybill: draft.waybill, shipped_at: draft.shipped_at || '', customer_note: draft.customer_note,
-        }),
-      });
-      onChange(saved);
-      showToast(`${orderLabel(job.invoice_number)} saved`);
-    } catch (e) { showToast(e.message); }
-    setSaving(false);
-  }
-
-  const markAll = (status) => set({ items: draft.items.map((it) => ({ ...it, status })) });
-
+function StageSelect({ value, onChange, mixed }) {
+  const c = STAGE_COLOR[value] || BRAND.grey;
   return (
-    <div style={{ background: BRAND.white, border: `1px solid ${BRAND.greyLight}`, borderRadius: 14, marginBottom: 12, overflow: 'hidden' }}>
-      <button onClick={() => setOpen(!open)} style={{ all: 'unset', boxSizing: 'border-box', width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', cursor: 'pointer' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>
-            {orderLabel(job.invoice_number)}{job.title ? ` · ${job.title}` : ''}
-          </div>
-          <div style={{ fontSize: 12, color: BRAND.grey, marginTop: 2 }}>
-            {job.reference ? `Ref ${job.reference} · ` : ''}{job.items.length} item{job.items.length !== 1 ? 's' : ''}
-            {job.waybill ? ` · Waybill ${job.waybill}` : ''}
-          </div>
-        </div>
-        <Pill stage={overallStage(job.items)} />
-        <span style={{ color: BRAND.grey, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>▾</span>
-      </button>
-
-      {open && (
-        <div style={{ padding: '4px 18px 18px', borderTop: `1px solid ${BRAND.greyLight}` }}>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '14px 0' }}>
-            <div style={{ flex: '1 1 180px' }}><Label>PO / project ref</Label><input style={inputStyle()} value={draft.reference} onChange={(e) => set({ reference: e.target.value })} /></div>
-            <div style={{ flex: '2 1 240px' }}><Label>Job title</Label><input style={inputStyle()} value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="Shown to the customer" /></div>
-          </div>
-
-          <Label>Items</Label>
-          {draft.items.map((it, i) => (
-            <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: `1px solid ${BRAND.greyLight}` }}>
-              <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{it.quantity} × {it.name}</div>
-              <select value={it.status} onChange={(e) => setItem(i, { status: e.target.value })} style={{ ...inputStyle(), width: 'auto', minHeight: 40, padding: '8px 10px', fontSize: 14 }}>
-                {JOB_STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
-            </div>
-          ))}
-          {draft.items.length > 1 && (
-            <div style={{ fontSize: 12, color: BRAND.grey, marginTop: 8 }}>
-              Set every item to:{' '}
-              {JOB_STAGES.map((s) => (
-                <button key={s.key} onClick={() => markAll(s.key)} style={{ background: 'none', border: 'none', color: BRAND.teal, fontWeight: 700, cursor: 'pointer', fontSize: 12, padding: '2px 6px' }}>{s.label}</button>
-              ))}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '18px 0 12px' }}>
-            <div style={{ flex: '1 1 140px' }}><Label>Courier</Label><input style={inputStyle()} value={draft.courier} onChange={(e) => set({ courier: e.target.value })} /></div>
-            <div style={{ flex: '2 1 200px' }}><Label>Waybill number</Label><input style={inputStyle()} value={draft.waybill} onChange={(e) => set({ waybill: e.target.value })} placeholder="Paste from Courier Guy" /></div>
-            <div style={{ flex: '1 1 150px' }}><Label>Date shipped</Label><input type="date" style={inputStyle()} value={draft.shipped_at || ''} onChange={(e) => set({ shipped_at: e.target.value })} /></div>
-          </div>
-          <Label>Note to customer (optional)</Label>
-          <textarea rows={2} style={{ ...inputStyle(), resize: 'vertical' }} value={draft.customer_note} onChange={(e) => set({ customer_note: e.target.value })} placeholder="e.g. Waiting on the leather, expect Friday" />
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16, alignItems: 'center' }}>
-            <button className="ll-btn ll-btn-sm" disabled={!dirty || saving} onClick={save} style={{ opacity: !dirty || saving ? 0.5 : 1 }}>{saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}</button>
-            <button className="ll-btn ll-btn-outline ll-btn-sm" onClick={() => copy(orderLabel(job.invoice_number), 'Order number copied')}>Copy order number</button>
-            {job.waybill && <a className="ll-btn ll-btn-outline ll-btn-sm" href={courierTrackUrl(job.waybill)} target="_blank" rel="noreferrer">Test tracking link</a>}
-            <span style={{ flex: 1 }} />
-            <button onClick={onDelete} style={{ background: 'none', border: 'none', color: BRAND.red, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>Delete job</button>
-          </div>
-          <div style={{ fontSize: 12, color: BRAND.grey, marginTop: 10 }}>Overall: <Pill stage={stage} /> · Created {fmtDate(job.created_at)}</div>
-        </div>
-      )}
+    <div>
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Stage"
+        style={{ ...compact, width: 'auto', minWidth: 150, fontWeight: 800, color: c, borderColor: `${c}66`, background: `${c}10` }}>
+        {JOB_STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+      </select>
+      {mixed && <div style={{ fontSize: 11, color: BRAND.grey, marginTop: 3 }}>Items differ, open to see</div>}
     </div>
   );
 }
 
-export default function AdminJobs({ password, onBack, showToast }) {
+function JobRows({ job, customer, onSaved, onDelete, showToast, password }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(job);
+  const [saving, setSaving] = useState(false);
+  const [comment, setComment] = useState('');
+  const [uploading, setUploading] = useState(null);
+  useEffect(() => setDraft(job), [job]);
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(job);
+  const stage = overallStage(draft.items);
+  const mixed = new Set(draft.items.map((i) => i.status)).size > 1;
+  const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
+  const setItem = (i, patch) => set({ items: draft.items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)) });
+  const setAllStages = (status) => set({
+    items: draft.items.map((it) => ({ ...it, status })),
+    ...(status === 'shipped' && !draft.shipped_at ? { shipped_at: todayISO() } : {}),
+  });
+
+  const postComment = (text) => {
+    const t = String(text).trim();
+    if (!t) return;
+    set({ updates: [...(draft.updates || []), { at: new Date().toISOString(), text: t, kind: 'note' }] });
+    setComment('');
+  };
+  const removeUpdate = (idx) => set({ updates: draft.updates.filter((_, i) => i !== idx) });
+
+  async function uploadPhoto(i, file) {
+    if (!file) return;
+    if (!db.isImageFile(file)) { showToast('Choose an image file (JPG, PNG, WebP).'); return; }
+    if (file.size > 8 * 1024 * 1024) { showToast('That photo is over 8 MB. Please use a smaller one.'); return; }
+    setUploading(i);
+    try { setItem(i, { image: await db.uploadImage('products', file) }); }
+    catch (e) { showToast('Could not upload that photo.'); console.error(e); }
+    setUploading(null);
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      let updates = draft.updates || [];
+      const before = overallStage(job.items), after = overallStage(draft.items);
+      if (before !== after) updates = [...updates, { at: new Date().toISOString(), text: stageLabel(after), kind: 'stage' }];
+      const res = await fetch(`/api/websites/jobs/admin/${job.id}`, {
+        method: 'PATCH',
+        headers: { 'x-admin-password': password, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reference: draft.reference, title: draft.title, items: draft.items, courier: draft.courier || DEFAULT_COURIER,
+          waybill: draft.waybill, shipped_at: draft.shipped_at || '', customer_note: draft.customer_note, updates,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Could not save.');
+      onSaved(json.job);
+      showToast(`${invoiceLabel(job.invoice_number)} saved`);
+    } catch (e) { showToast(e.message); }
+    setSaving(false);
+  }
+
+  const bg = dirty ? '#fffbeb' : BRAND.white;
+  const total = draft.items.reduce((s, it) => s + itemLineTotal(it), 0);
+
+  return (
+    <Fragment>
+      <tr style={{ background: bg }}>
+        <td style={cell}>
+          <div style={{ fontWeight: 800 }}>{invoiceLabel(job.invoice_number)}</div>
+          <div style={{ fontSize: 12, color: BRAND.grey }}>{customer || '—'}</div>
+          {dirty && <button className="ll-btn ll-btn-sm" disabled={saving} onClick={save} style={{ marginTop: 8 }}>{saving ? 'Saving…' : 'Save'}</button>}
+        </td>
+        <td style={cell}>
+          <div style={{ fontWeight: 600 }}>{draft.title || <span style={{ color: BRAND.grey }}>No title</span>}</div>
+          {draft.reference && <div style={{ fontSize: 12, color: BRAND.grey }}>Ref {draft.reference}</div>}
+        </td>
+        <td style={cell}>{draft.items.length} item{draft.items.length !== 1 ? 's' : ''}<div style={{ fontSize: 12, color: BRAND.grey }}>{zar(total)}</div></td>
+        <td style={cell}><StageSelect value={stage} mixed={mixed} onChange={setAllStages} /></td>
+        <td style={cell}><input style={{ ...compact, minWidth: 150 }} value={draft.waybill} onChange={(e) => set({ waybill: e.target.value })} placeholder="Waybill" aria-label="Waybill number" /></td>
+        <td style={{ ...cell, fontSize: 12, color: BRAND.grey, whiteSpace: 'nowrap' }}>{fmtDate(job.updated_at)}</td>
+        <td style={{ ...cell, whiteSpace: 'nowrap', textAlign: 'right' }}>
+          <button className="ll-btn ll-btn-outline ll-btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Close' : 'Details'}</button>
+        </td>
+      </tr>
+
+      {open && (
+        <tr style={{ background: bg }}>
+          <td colSpan={7} style={{ ...cell, padding: '4px 18px 22px' }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '10px 0 16px' }}>
+              <div style={{ flex: '1 1 160px' }}><Label>PO / project ref</Label><input style={compact} value={draft.reference} onChange={(e) => set({ reference: e.target.value })} /></div>
+              <div style={{ flex: '2 1 240px' }}><Label>Job title</Label><input style={compact} value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="Shown to the customer" /></div>
+            </div>
+
+            <Label>Products</Label>
+            {draft.items.map((it, i) => (
+              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0', borderBottom: `1px solid ${BRAND.greyLight}` }}>
+                <div style={{ position: 'relative', flexShrink: 0 }}>
+                  {it.image
+                    ? <img src={it.image} alt="" style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8 }} />
+                    : <div style={{ width: 56, height: 56, borderRadius: 8, border: `1px dashed ${BRAND.greyLight}`, background: BRAND.offWhite }} />}
+                </div>
+                <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{it.quantity} × {it.name}</div>
+                  <div style={{ fontSize: 12, color: BRAND.grey }}>
+                    {zar(itemLineTotal(it))} ·{' '}
+                    <label style={{ color: BRAND.teal, fontWeight: 700, cursor: 'pointer' }}>
+                      {uploading === i ? 'Uploading…' : it.image ? 'Change photo' : 'Add photo'}
+                      <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { uploadPhoto(i, e.target.files?.[0]); e.target.value = ''; }} />
+                    </label>
+                    {it.image && <button onClick={() => setItem(i, { image: '' })} style={{ background: 'none', border: 'none', color: BRAND.red, fontWeight: 700, fontSize: 12, cursor: 'pointer', marginLeft: 8 }}>Remove</button>}
+                  </div>
+                </div>
+                <select value={it.status} onChange={(e) => setItem(i, { status: e.target.value })} style={{ ...compact, width: 'auto' }} aria-label={`Stage for ${it.name}`}>
+                  {JOB_STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                </select>
+                <input style={{ ...compact, flex: '2 1 220px' }} value={it.comment || ''} onChange={(e) => setItem(i, { comment: e.target.value })} placeholder="Comment on this item (customer sees it)" maxLength={300} />
+              </div>
+            ))}
+
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '18px 0 12px' }}>
+              <div style={{ flex: '1 1 140px' }}><Label>Courier</Label><input style={compact} value={draft.courier} onChange={(e) => set({ courier: e.target.value })} /></div>
+              <div style={{ flex: '1 1 150px' }}><Label>Date shipped</Label><input type="date" style={compact} value={draft.shipped_at || ''} onChange={(e) => set({ shipped_at: e.target.value })} /></div>
+            </div>
+            <Label>Message to customer (shown under the progress bar)</Label>
+            <textarea rows={2} style={{ ...inputStyle(), resize: 'vertical' }} value={draft.customer_note} onChange={(e) => set({ customer_note: e.target.value })} placeholder="e.g. Waiting on the leather, expect it Friday" />
+
+            <div style={{ marginTop: 18 }}>
+              <Label>Progress updates (customer sees these as a timeline)</Label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input style={{ ...compact, flex: 1 }} value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); postComment(comment); } }} placeholder="Type your own update, e.g. Dyeing the leather today" maxLength={500} />
+                <button className="ll-btn ll-btn-sm" onClick={() => postComment(comment)} disabled={!comment.trim()} style={{ opacity: comment.trim() ? 1 : 0.5 }}>Add update</button>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                {QUICK_COMMENTS.map((q) => (
+                  <button key={q} onClick={() => postComment(q)} style={{ padding: '5px 12px', borderRadius: 100, border: `1px solid ${BRAND.greyLight}`, background: BRAND.white, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>+ {q}</button>
+                ))}
+              </div>
+              <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0 }}>
+                {[...(draft.updates || [])].map((u, idx) => ({ u, idx })).reverse().map(({ u, idx }) => (
+                  <li key={idx} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 0', borderTop: `1px solid ${BRAND.greyLight}`, fontSize: 13 }}>
+                    <span style={{ color: BRAND.grey, whiteSpace: 'nowrap', width: 110, flexShrink: 0 }}>{fmtDateTime(u.at)}</span>
+                    <span style={{ flex: 1, overflowWrap: 'anywhere', fontWeight: u.kind === 'stage' ? 700 : 500 }}>{u.kind === 'stage' ? `Stage: ${u.text}` : u.text}</span>
+                    <button onClick={() => removeUpdate(idx)} aria-label="Remove update" style={{ background: 'none', border: 'none', color: BRAND.red, cursor: 'pointer', fontSize: 16 }}>✕</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18, alignItems: 'center' }}>
+              <button className="ll-btn ll-btn-sm" disabled={!dirty || saving} onClick={save} style={{ opacity: dirty && !saving ? 1 : 0.5 }}>{saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}</button>
+              <button className="ll-btn ll-btn-outline ll-btn-sm" onClick={() => navigator.clipboard?.writeText(String(job.invoice_number)).then(() => showToast('Invoice number copied'))}>Copy invoice number</button>
+              {draft.waybill && <a className="ll-btn ll-btn-outline ll-btn-sm" href={courierTrackUrl(draft.waybill)} target="_blank" rel="noreferrer">Test tracking link</a>}
+              <span style={{ flex: 1 }} />
+              <button onClick={onDelete} style={{ background: 'none', border: 'none', color: BRAND.red, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>Delete job</button>
+            </div>
+          </td>
+        </tr>
+      )}
+    </Fragment>
+  );
+}
+
+// Screen 2 of 2: every job in one table. Change the stage or waybill right in the row.
+export default function AdminJobs({ password, onBack, onGoToAdd, showToast }) {
   const [jobs, setJobs] = useState(null);
   const [invoices, setInvoices] = useState([]);
   const [error, setError] = useState('');
-  const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState(null);
-  const [reference, setReference] = useState('');
-  const [title, setTitle] = useState('');
-  const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState('active');
+  const [search, setSearch] = useState('');
 
   const api = useCallback(async (path, options = {}) => {
     const res = await fetch(path, { ...options, headers: { ...(options.headers || {}), 'x-admin-password': password, 'Content-Type': 'application/json' } });
@@ -134,28 +213,13 @@ export default function AdminJobs({ password, onBack, showToast }) {
   }, [api]);
   useEffect(load, [load]);
 
-  const jobbed = useMemo(() => new Set((jobs || []).map((j) => j.invoice_number)), [jobs]);
-
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase().replace(/^(on|#)\s*/, '');
-    if (!q) return [];
-    return invoices.filter((inv) => String(inv.invoice_number).includes(q) || (inv.customer_name || '').toLowerCase().includes(q)).slice(0, 6);
-  }, [query, invoices]);
-
-  async function create() {
-    if (!picked || creating) return;
-    setCreating(true);
-    try {
-      const { job } = await api('/api/websites/jobs/admin', { method: 'POST', body: JSON.stringify({ invoice_number: picked.invoice_number, reference, title }) });
-      setJobs((prev) => [job, ...prev]);
-      showToast(`Job ${orderLabel(job.invoice_number)} created`);
-      setPicked(null); setQuery(''); setReference(''); setTitle('');
-    } catch (e) { showToast(e.message); }
-    setCreating(false);
-  }
+  const customerOf = useMemo(() => {
+    const m = new Map(invoices.map((i) => [i.invoice_number, i.customer_name]));
+    return (n) => m.get(n) || '';
+  }, [invoices]);
 
   async function remove(job) {
-    if (!confirm(`Delete job ${orderLabel(job.invoice_number)}? The customer will no longer be able to track it. The invoice stays.`)) return;
+    if (!confirm(`Delete the job for ${invoiceLabel(job.invoice_number)}? The customer will no longer be able to track it. The invoice stays.`)) return;
     try {
       await api(`/api/websites/jobs/admin/${job.id}`, { method: 'DELETE' });
       setJobs((prev) => prev.filter((j) => j.id !== job.id));
@@ -163,60 +227,55 @@ export default function AdminJobs({ password, onBack, showToast }) {
     } catch (e) { showToast(e.message); }
   }
 
-  const shown = (jobs || []).filter((j) => (filter === 'all' ? true : filter === 'done' ? overallStage(j.items) === 'delivered' : overallStage(j.items) !== 'delivered'));
-  const canCreate = picked && picked.paid_at && !jobbed.has(picked.invoice_number);
+  const q = search.trim().toLowerCase().replace(/^(inv(oice)?|on)?[\s#:.-]*/, '');
+  const shown = (jobs || []).filter((j) => {
+    const done = overallStage(j.items) === 'delivered';
+    if (filter === 'active' && done) return false;
+    if (filter === 'done' && !done) return false;
+    if (!q) return true;
+    return String(j.invoice_number).includes(q) || customerOf(j.invoice_number).toLowerCase().includes(q) || (j.title || '').toLowerCase().includes(q) || (j.reference || '').toLowerCase().includes(q) || (j.waybill || '').toLowerCase().includes(q);
+  });
+  const counts = { active: (jobs || []).filter((j) => overallStage(j.items) !== 'delivered').length, done: (jobs || []).filter((j) => overallStage(j.items) === 'delivered').length };
 
   return (
-    <div className="fade-in" style={{ maxWidth: 900, margin: '0 auto', padding: '48px 24px' }}>
+    <div className="fade-in" style={{ maxWidth: 1100, margin: '0 auto', padding: '48px 24px' }}>
       <button onClick={onBack} style={{ background: 'none', border: 'none', cursor: 'pointer', color: BRAND.grey, fontSize: 13, fontWeight: 700, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 24 }}>← Back to Dashboard</button>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
         <div>
-          <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 28, color: BRAND.black, fontWeight: 800, margin: 0 }}>Jobs &amp; Tracking</h1>
-          <p style={{ fontSize: 13, color: BRAND.grey, margin: '4px 0 0' }}>Create a job from a paid invoice. Customers follow it at /track with their order number (ON + invoice number).</p>
+          <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 28, color: BRAND.black, fontWeight: 800, margin: 0 }}>Update Progress</h1>
+          <p style={{ fontSize: 13, color: BRAND.grey, margin: '4px 0 0' }}>Change a job's stage or waybill right in the table. Open Details for per-product progress, photos and comments. Customers track at /track with their invoice number.</p>
         </div>
-        <button className="ll-btn ll-btn-outline ll-btn-sm" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/track`); showToast('Tracking link copied'); }}>Copy tracking link</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="ll-btn ll-btn-outline ll-btn-sm" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/track`); showToast('Tracking link copied'); }}>Copy tracking link</button>
+          <button className="ll-btn ll-btn-sm" onClick={onGoToAdd}>+ Add job</button>
+        </div>
       </div>
 
-      {/* New job */}
-      <div style={{ background: BRAND.tealLight, borderRadius: 14, padding: 18, marginBottom: 24 }}>
-        <Label>New job: find the invoice</Label>
-        <input style={inputStyle()} value={query} onChange={(e) => { setQuery(e.target.value); setPicked(null); }} placeholder="Invoice number or customer name, e.g. 42" />
-        {matches.length > 0 && !picked && (
-          <div style={{ background: BRAND.white, borderRadius: 10, marginTop: 8, overflow: 'hidden', border: `1px solid ${BRAND.greyLight}` }}>
-            {matches.map((inv) => (
-              <button key={inv.id} onClick={() => { setPicked(inv); setQuery(`Invoice #${inv.invoice_number}`); }} style={{ all: 'unset', boxSizing: 'border-box', width: '100%', display: 'flex', justifyContent: 'space-between', gap: 10, padding: '11px 14px', cursor: 'pointer', borderBottom: `1px solid ${BRAND.greyLight}` }}>
-                <span style={{ fontSize: 14, fontWeight: 700 }}>#{inv.invoice_number}{inv.customer_name ? ` · ${inv.customer_name}` : ''} <span style={{ color: BRAND.grey, fontWeight: 500 }}>· {zar(inv.total)}</span></span>
-                <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: jobbed.has(inv.invoice_number) ? BRAND.grey : inv.paid_at ? '#16a34a' : BRAND.red }}>{jobbed.has(inv.invoice_number) ? 'Has job' : inv.paid_at ? 'Paid' : 'Unpaid'}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {picked && (
-          <div style={{ marginTop: 12 }}>
-            {!picked.paid_at && <p role="alert" style={{ color: BRAND.red, fontWeight: 700, fontSize: 13, margin: '0 0 8px' }}>This invoice is not marked as paid. Open /invoice and tap "Mark as paid", then come back.</p>}
-            {picked.paid_at && jobbed.has(picked.invoice_number) && <p style={{ color: BRAND.grey, fontWeight: 700, fontSize: 13, margin: '0 0 8px' }}>This invoice already has a job.</p>}
-            {picked.paid_at && !picked.customer_phone && !picked.customer_email && <p role="alert" style={{ color: BRAND.red, fontWeight: 700, fontSize: 13, margin: '0 0 8px' }}>This invoice has no customer phone or email. Edit it on /invoice first, customers need one to look up their order.</p>}
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <input style={{ ...inputStyle(), flex: '1 1 160px', width: 'auto' }} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="PO / project ref" />
-              <input style={{ ...inputStyle(), flex: '2 1 220px', width: 'auto' }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job title (shown to customer)" />
-              <button className="ll-btn ll-btn-sm" disabled={!canCreate || creating} onClick={create} style={{ opacity: canCreate && !creating ? 1 : 0.5 }}>{creating ? 'Creating…' : 'Create job'}</button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-        {[['active', 'In progress'], ['done', 'Delivered'], ['all', 'All']].map(([k, l]) => (
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
+        {[['active', `In progress (${counts.active})`], ['done', `Delivered (${counts.done})`], ['all', 'All']].map(([k, l]) => (
           <button key={k} onClick={() => setFilter(k)} style={{ padding: '8px 16px', borderRadius: 100, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: 13, border: `1px solid ${filter === k ? BRAND.teal : BRAND.greyLight}`, background: filter === k ? BRAND.tealLight : BRAND.white, color: filter === k ? BRAND.tealDark : BRAND.black }}>{l}</button>
         ))}
+        <input style={{ ...compact, flex: '1 1 200px', maxWidth: 320, marginLeft: 'auto' }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search invoice, customer, waybill…" aria-label="Search jobs" />
       </div>
 
       {error && <p role="alert" style={{ color: BRAND.red, fontWeight: 700, fontSize: 14 }}>{error}</p>}
       {!jobs && !error && <p style={{ color: BRAND.grey, textAlign: 'center', padding: 40 }}>Loading jobs…</p>}
-      {jobs && !shown.length && <p style={{ color: BRAND.grey, textAlign: 'center', padding: 40 }}>No jobs here yet.</p>}
-      {shown.map((j) => (
-        <JobCard key={j.id} job={j} api={api} showToast={showToast} onDelete={() => remove(j)} onChange={(saved) => setJobs((prev) => prev.map((x) => (x.id === saved.id ? saved : x)))} />
-      ))}
+      {jobs && !shown.length && <p style={{ color: BRAND.grey, textAlign: 'center', padding: 40 }}>No jobs here yet. Use "Add job" to create one from a paid invoice.</p>}
+      {jobs && shown.length > 0 && (
+        <div style={{ overflowX: 'auto', border: `1px solid ${BRAND.greyLight}`, borderRadius: 14, background: BRAND.white }}>
+          <table style={{ width: '100%', minWidth: 880, borderCollapse: 'collapse' }}>
+            <thead>
+              <tr>{['Invoice', 'Job', 'Items', 'Stage', 'Waybill', 'Updated', ''].map((h) => <th key={h} style={head}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {shown.map((j) => (
+                <JobRows key={j.id} job={j} customer={customerOf(j.invoice_number)} password={password} showToast={showToast}
+                  onDelete={() => remove(j)} onSaved={(saved) => setJobs((prev) => prev.map((x) => (x.id === saved.id ? saved : x)))} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
