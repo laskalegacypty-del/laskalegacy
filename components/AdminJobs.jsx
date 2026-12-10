@@ -99,7 +99,7 @@ function JobRows({ job, customer, onSaved, onDelete, showToast, password }) {
       <tr style={{ background: bg }}>
         <td style={cell}>
           <div style={{ fontWeight: 800 }}>{invoiceLabel(job.invoice_number)}</div>
-          <div style={{ fontSize: 12, color: BRAND.grey }}>{customer || '—'}</div>
+          <div style={{ fontSize: 12, color: BRAND.grey }}>{customer || '-'}</div>
           {dirty && <button className="ll-btn ll-btn-sm" disabled={saving} onClick={save} style={{ marginTop: 8 }}>{saving ? 'Saving…' : 'Save'}</button>}
         </td>
         <td style={cell}>

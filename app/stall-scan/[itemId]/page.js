@@ -112,7 +112,7 @@ export default function StallScanPage({ params }) {
             <div style={{ fontSize: 40, marginBottom: 12 }}>⏸️</div>
             <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 18, fontWeight: 800, color: BRAND.black, marginBottom: 4 }}>{item.name}</h1>
             <div style={{ fontWeight: 800, fontSize: 16, color: BRAND.purple, marginBottom: 16 }}>{item.price}</div>
-            <p style={{ fontSize: 13, color: BRAND.grey, background: BRAND.offWhite, borderRadius: 8, padding: 12 }}>No event running right now — nothing was recorded. Start an event in Admin → Stall Events first.</p>
+            <p style={{ fontSize: 13, color: BRAND.grey, background: BRAND.offWhite, borderRadius: 8, padding: 12 }}>No event running right now, nothing was recorded. Start an event in Admin → Stall Events first.</p>
           </>
         )}
 
@@ -136,7 +136,7 @@ export default function StallScanPage({ params }) {
 
             {overselling && (
               <div style={{ background: "#fef2f2", color: "#dc2626", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 600, marginBottom: 16 }}>
-                Only {shownStock} shown in stock — selling {quantity} anyway.
+                Only {shownStock} shown in stock, selling {quantity} anyway.
               </div>
             )}
 
@@ -145,7 +145,7 @@ export default function StallScanPage({ params }) {
               disabled={accepting}
               style={{ width: "100%", padding: "16px 20px", borderRadius: 100, border: "none", background: BRAND.teal, color: BRAND.white, fontSize: 15, fontWeight: 700, cursor: accepting ? "wait" : "pointer" }}
             >
-              {accepting ? "Logging…" : `Accept Sale — R${total.toFixed(2)}`}
+              {accepting ? "Logging…" : `Accept Sale: R${total.toFixed(2)}`}
             </button>
           </>
         )}
@@ -179,7 +179,7 @@ export default function StallScanPage({ params }) {
                 {undoing ? "Undoing…" : "Undo This Sale"}
               </button>
             ) : (
-              <div style={{ fontSize: 13, fontWeight: 700, color: BRAND.grey }}>Sale undone — stock restored.</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: BRAND.grey }}>Sale undone, stock restored.</div>
             )}
           </>
         )}

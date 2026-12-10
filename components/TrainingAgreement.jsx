@@ -293,7 +293,7 @@ export default function TrainingAgreement() {
       window.scrollTo({ top: 0 });
     } catch (err) {
       console.error(err);
-      setSubmitError('Something went wrong submitting the agreement — please try again, or contact Liani directly.');
+      setSubmitError('Something went wrong submitting the agreement, please try again, or contact Liani directly.');
       setStatus('form');
     }
   }
@@ -358,7 +358,7 @@ export default function TrainingAgreement() {
               <div style={{ fontSize: 36, marginBottom: 10 }}>🐎</div>
               <h2 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 20, fontWeight: 800, margin: '0 0 8px' }}>Agreement Signed</h2>
               <p style={{ fontSize: 14, color: BRAND.grey, lineHeight: 1.6, margin: '0 0 16px' }}>
-                Thanks, {form.ownerName.split(' ')[0]} — your agreement for {form.horseName} has been sent to {TRAINER}. Save a copy for your records below.
+                Thanks, {form.ownerName.split(' ')[0]}, your agreement for {form.horseName} has been sent to {TRAINER}. Save a copy for your records below.
               </p>
               <button className="ta-btn" onClick={() => window.print()} style={{ padding: '12px 24px', borderRadius: 100, border: 'none', background: BRAND.black, color: BRAND.white, fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
                 Print / Save as PDF
@@ -436,7 +436,7 @@ export default function TrainingAgreement() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={labelStyle}>Special dietary instructions &amp; supplements</label>
-                <textarea style={{ ...inputStyle(false), minHeight: 70, resize: 'vertical' }} value={form.dietaryInstructions} onChange={(e) => set('dietaryInstructions', e.target.value)} placeholder="What, how much, how often — you supply all feed, hay and supplements" />
+                <textarea style={{ ...inputStyle(false), minHeight: 70, resize: 'vertical' }} value={form.dietaryInstructions} onChange={(e) => set('dietaryInstructions', e.target.value)} placeholder="What, how much, how often, you supply all feed, hay and supplements" />
               </div>
               <div>
                 <label style={labelStyle}>Your vet (name &amp; number)</label>
@@ -546,7 +546,7 @@ export function SignedCopy({ form, signature, signedAt, approvedAt }) {
         </div>
       </div>
       <p style={{ fontSize: 11, color: BRAND.grey, marginTop: 14 }}>Agreement version {CONTRACT_VERSION}</p>
-      <p style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 11.5, fontStyle: 'italic', color: BRAND.teal, textAlign: 'center', marginTop: 18 }}>Laska Legacy — more than a horse, a lasting legacy</p>
+      <p style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 11.5, fontStyle: 'italic', color: BRAND.teal, textAlign: 'center', marginTop: 18 }}>Laska Legacy: more than a horse, a lasting legacy</p>
     </div>
   );
 }

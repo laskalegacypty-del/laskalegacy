@@ -16,11 +16,11 @@ const ROUND_SECONDS = 10;
 
 const RESULT_COPY = {
   0: { title: 'Better Luck Next Round', tone: BRAND.grey },
-  1: { title: 'Level 1 — Getting Started', tone: BRAND.teal },
-  2: { title: 'Level 2 — Pony Club Ready', tone: BRAND.teal },
-  3: { title: 'Level 3 — Solid Competitor', tone: BRAND.purple },
-  4: { title: 'Level 4 — Show Regular', tone: BRAND.purple },
-  5: { title: 'Level 5 — SAWMGA Legend', tone: BRAND.red },
+  1: { title: 'Level 1: Getting Started', tone: BRAND.teal },
+  2: { title: 'Level 2: Pony Club Ready', tone: BRAND.teal },
+  3: { title: 'Level 3: Solid Competitor', tone: BRAND.purple },
+  4: { title: 'Level 4: Show Regular', tone: BRAND.purple },
+  5: { title: 'Level 5: SAWMGA Legend', tone: BRAND.red },
 };
 
 function pickQuestion(level, usedRef, questionsByLevel) {
@@ -97,7 +97,7 @@ function LuckyDrawEntry({ level, chances }) {
 
   function openWhatsAppVerify() {
     if (!canVerify) return;
-    const msg = `Laska Legacy WMG Quiz — confirming ${name.trim()}'s lucky draw entry (Level ${level}, ${chances} chance${chances === 1 ? '' : 's'}). Good luck! 🎉`;
+    const msg = `Laska Legacy WMG Quiz: confirming ${name.trim()}'s lucky draw entry (Level ${level}, ${chances} chance${chances === 1 ? '' : 's'}). Good luck! 🎉`;
     const url = `https://wa.me/${normalized.replace('+', '')}?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
     setError('');
@@ -112,7 +112,7 @@ function LuckyDrawEntry({ level, chances }) {
       setStep('done');
     } catch (err) {
       console.error(err);
-      setError('Could not save your entry — please try again.');
+      setError('Could not save your entry, please try again.');
       setStep('verify');
     }
   }
@@ -130,7 +130,7 @@ function LuckyDrawEntry({ level, chances }) {
   return (
     <div style={{ background: BRAND.offWhite, border: `1px solid ${BRAND.greyLight}`, borderRadius: 14, padding: '18px 16px', marginBottom: 22, textAlign: 'left' }}>
       <div style={{ fontWeight: 800, fontSize: 14, color: BRAND.black, marginBottom: 2 }}>🎟️ Enter the Lucky Draw</div>
-      <div style={{ fontSize: 12, color: BRAND.grey, marginBottom: 12 }}>{chances} chance{chances === 1 ? '' : 's'} from this round — add your details and confirm on WhatsApp.</div>
+      <div style={{ fontSize: 12, color: BRAND.grey, marginBottom: 12 }}>{chances} chance{chances === 1 ? '' : 's'} from this round, add your details and confirm on WhatsApp.</div>
 
       {step === 'form' && (
         <>
@@ -172,7 +172,7 @@ function LuckyDrawEntry({ level, chances }) {
             disabled={step === 'submitting'}
             style={{ width: '100%', padding: '12px 16px', borderRadius: 100, fontSize: 13.5, fontWeight: 800, cursor: 'pointer', border: 'none', background: BRAND.green, color: BRAND.white, marginBottom: 8 }}
           >
-            {step === 'submitting' ? 'Saving…' : "I've sent it — enter me in the draw"}
+            {step === 'submitting' ? 'Saving…' : "I've sent it, enter me in the draw"}
           </button>
           <button
             onClick={() => setStep('form')}
@@ -308,7 +308,7 @@ export default function Quiz() {
       `}</style>
 
       <div style={{ textAlign: 'center', padding: '28px 20px 8px' }}>
-        <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 38, marginBottom: 10 }} />
+        <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 60, marginBottom: 10 }} />
         <div style={{ fontSize: 11, letterSpacing: 4, textTransform: 'uppercase', color: BRAND.teal, fontWeight: 700 }}>WMG Quiz</div>
       </div>
 
@@ -319,7 +319,7 @@ export default function Quiz() {
             <div className="quiz-in" style={{ background: BRAND.white, borderRadius: 20, padding: '32px 26px', boxShadow: '0 24px 48px rgba(0,0,0,0.35)', textAlign: 'center' }}>
               <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 24, fontWeight: 800, color: BRAND.black, margin: '0 0 8px' }}>SAWMGA Trivia Ladder</h1>
               <p style={{ fontSize: 13.5, color: BRAND.grey, margin: '0 0 24px', lineHeight: 1.5 }}>
-                One question per level. Ten seconds on the clock. Get it right, climb the ladder — get it wrong, and the round ends where you stand.
+                One question per level. Ten seconds on the clock. Get it right, climb the ladder. Get it wrong, and the round ends where you stand.
               </p>
 
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 22 }}>
@@ -454,7 +454,7 @@ export default function Quiz() {
                 {completedAll
                   ? 'Every level, right to the top of the ladder. That deserves a tiebreaker.'
                   : reachedLevel === 0
-                  ? 'The round ended on the very first question — reset and try again.'
+                  ? 'The round ended on the very first question, reset and try again.'
                   : `The round ended on Level ${reachedLevel + 1}. Reached and held Level ${reachedLevel}.`}
               </p>
 

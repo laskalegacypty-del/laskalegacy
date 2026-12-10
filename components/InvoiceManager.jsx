@@ -221,7 +221,7 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob, 
         </div>
       ) : (
         <div style={{ background: BRAND.black, padding: "28px 20px 22px", textAlign: "center" }}>
-          <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 40, marginBottom: 10 }} />
+          <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 64, marginBottom: 10 }} />
           <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: BRAND.teal, fontWeight: 700 }}>Invoicing</div>
           {nextNumber != null && (
             <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, marginTop: 6 }}>Next up: Invoice #{nextNumber}</div>
@@ -286,7 +286,7 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob, 
           {/* Current invoice items */}
           <div style={{ marginBottom: 20 }}>
             {items.length === 0 && (
-              <p style={{ textAlign: "center", color: BRAND.grey, fontSize: 13, padding: "20px 0" }}>No items yet — search above to add the first one.</p>
+              <p style={{ textAlign: "center", color: BRAND.grey, fontSize: 13, padding: "20px 0" }}>No items yet, search above to add the first one.</p>
             )}
             {items.map((it, i) => (
               <div key={i} style={{ background: BRAND.white, borderRadius: 10, border: `1px solid ${BRAND.greyLight}`, padding: 12, marginBottom: 8 }}>
@@ -390,7 +390,7 @@ export default function InvoiceManager({ embedded = false, onBack, onCreateJob, 
                 <div key={inv.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: BRAND.white, borderRadius: 10, border: `1px solid ${BRAND.greyLight}`, padding: "12px 14px", marginBottom: 8, gap: 10 }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: 13, color: BRAND.black }}>
-                      Invoice #{inv.invoice_number}{inv.customer_name ? ` — ${inv.customer_name}` : ""}
+                      Invoice #{inv.invoice_number}{inv.customer_name ? ` - ${inv.customer_name}` : ""}
                       {inv.paid_at && <span style={{ marginLeft: 8, background: "#dcfce7", color: "#15803d", fontSize: 10, fontWeight: 800, letterSpacing: 0.5, textTransform: "uppercase", padding: "2px 8px", borderRadius: 100, verticalAlign: "middle" }}>Paid</span>}
                     </div>
                     <div style={{ fontSize: 12, color: BRAND.grey }}>

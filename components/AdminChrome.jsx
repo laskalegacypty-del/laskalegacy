@@ -172,7 +172,7 @@ export function AdminLogin({ onLogin }) {
           </button>
         </div>
 
-        {/* Caps Lock status — always visible so you know before you type */}
+        {/* Caps Lock status - always visible so you know before you type */}
         <div role="status" aria-live="polite" style={{ marginTop: 10, textAlign: 'left', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', borderRadius: 10,
           background: caps ? '#fffbeb' : caps === false ? '#f0fdf4' : BRAND.offWhite,
           color: caps ? '#92400e' : caps === false ? '#166534' : BRAND.grey,

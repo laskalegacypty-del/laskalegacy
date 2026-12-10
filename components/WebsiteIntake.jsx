@@ -158,7 +158,7 @@ export default function WebsiteIntake() {
 
       <header style={{ background: BRAND.black, padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-          <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 32 }} />
+          <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 50 }} />
           <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 800, color: BRAND.white, letterSpacing: 1, fontSize: 15 }}>LASKA LEGACY</span>
         </a>
         <a href="/" style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', textDecoration: 'none' }}>Back to shop</a>

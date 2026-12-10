@@ -78,7 +78,7 @@ export default function DailyQuiz() {
       <header style={{ background: BRAND.black }}>
         <div style={{ maxWidth: 1000, margin: '0 auto', padding: '0 20px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-            <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 34 }} />
+            <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 52 }} />
             <span className="dq-wordmark" style={{ fontFamily: DISPLAY, fontWeight: 800, color: BRAND.white, letterSpacing: 1, fontSize: 15 }}>LASKA LEGACY</span>
           </a>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 13 }}>

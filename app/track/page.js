@@ -154,7 +154,7 @@ export default function TrackPage() {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: BRAND.offWhite, color: BRAND.black, fontFamily: "'Inter', sans-serif" }}>
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <header style={{ background: BRAND.black, padding: '0 24px', height: 68, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 38 }} />
+        <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 56 }} />
         <div>
           <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 17, fontWeight: 800, color: '#fff', letterSpacing: 1, lineHeight: 1 }}>LASKA LEGACY</div>
           <div style={{ fontSize: 9, letterSpacing: 3, textTransform: 'uppercase', color: BRAND.teal, marginTop: 2, fontWeight: 600 }}>Leather &amp; Canvas</div>

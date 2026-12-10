@@ -16,7 +16,7 @@ const TERMS = [
   'The horse box must be returned mucked out, hosed down, and in the same condition it was collected in, by the agreed return date and time.',
   'You are fully liable for any damage, loss, theft, or traffic fines incurred while the horse box is in your possession.',
   'The horse box may only be used to transport horses/livestock, and may not be sublet or lent to a third party without our written consent.',
-  'We do not provide insurance cover for the box, its contents, or animals transported in it — please confirm your own insurance covers this before travelling. We accept no liability for injury to horses, riders, or third parties during transport.',
+  'We do not provide insurance cover for the box, its contents, or animals transported in it, please confirm your own insurance covers this before travelling. We accept no liability for injury to horses, riders, or third parties during transport.',
   'Cancellations made less than 48 hours before the collection date may forfeit the deposit.',
   'Fuel and running costs for the duration of the rental are for your account.',
   'Please inspect the horse box at collection and report any pre-existing damage to us immediately, before departing.',
@@ -83,7 +83,7 @@ export default function HorseBoxRental() {
       setStatus('done');
     } catch (err) {
       console.error(err);
-      setSubmitError('Something went wrong submitting the form — please try again.');
+      setSubmitError('Something went wrong submitting the form, please try again.');
       setStatus('form');
     }
   }
@@ -105,7 +105,7 @@ export default function HorseBoxRental() {
       `}</style>
 
       <div style={{ textAlign: 'center', padding: '32px 20px 8px' }}>
-        <img src="/logo-dark.png" alt="Laska Legacy" style={{ height: 40, marginBottom: 10 }} />
+        <img src="/logo-dark.png" alt="Laska Legacy" style={{ height: 64, marginBottom: 10 }} />
         <div style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: BRAND.teal, fontWeight: 700 }}>Horse Box Collection</div>
       </div>
 
@@ -115,7 +115,7 @@ export default function HorseBoxRental() {
             <div style={{ fontSize: 36, marginBottom: 10 }}>🐎</div>
             <h2 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 20, fontWeight: 800, color: BRAND.black, margin: '0 0 8px' }}>Collection Confirmed</h2>
             <p style={{ fontSize: 14, color: BRAND.grey, lineHeight: 1.6, margin: 0 }}>
-              Thanks, {form.name.split(' ')[0] || 'there'} — your horse box collection is confirmed and the rental terms have been recorded against your name. Please return it by {form.returnDate || 'the agreed date'} in the same condition it was collected in. Safe travels!
+              Thanks, {form.name.split(' ')[0] || 'there'}, your horse box collection is confirmed and the rental terms have been recorded against your name. Please return it by {form.returnDate || 'the agreed date'} in the same condition it was collected in. Safe travels!
             </p>
           </div>
         ) : (

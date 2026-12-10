@@ -122,13 +122,13 @@ export default function CatalogPage() {
       <div style={{ position: "relative", overflow: "hidden", background: `linear-gradient(135deg, ${BRAND.black} 0%, #0a1620 60%, ${BRAND.tealDark} 100%)`, padding: "44px 20px 84px", textAlign: "center" }}>
         <div style={{ position: "absolute", inset: 0, opacity: 0.15, background: `radial-gradient(ellipse at 20% 20%, ${BRAND.teal}, transparent 55%), radial-gradient(ellipse at 80% 60%, ${BRAND.purple}, transparent 55%)` }} />
         <div style={{ position: "relative" }}>
-          <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 46, marginBottom: 16 }} />
+          <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 72, marginBottom: 16 }} />
           <div style={{ fontSize: 11, letterSpacing: 4, textTransform: "uppercase", color: BRAND.teal, fontWeight: 700, marginBottom: 8 }}>At the Stall Today</div>
           <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 26, fontWeight: 800, color: BRAND.white, margin: 0 }}>Price List</h1>
         </div>
       </div>
 
-      {/* Contact card — the one place to reach out */}
+      {/* Contact card - the one place to reach out */}
       <div style={{ maxWidth: 900, margin: "-48px auto 0", padding: "0 16px", position: "relative", zIndex: 2 }}>
         <div style={{ background: BRAND.white, borderRadius: 16, padding: 20, boxShadow: "0 20px 40px rgba(0,0,0,0.18)" }}>
           <div style={{ fontSize: 13, color: BRAND.grey, marginBottom: 14, textAlign: "center" }}>

@@ -78,7 +78,7 @@ export default function DigitalInvoicePage({ params }) {
   const handleShare = async () => {
     const url = window.location.href;
     if (navigator.share) {
-      try { await navigator.share({ title: `Invoice #${invoice.invoice_number} — Laska Legacy`, url }); } catch {}
+      try { await navigator.share({ title: `Invoice #${invoice.invoice_number} - Laska Legacy`, url }); } catch {}
       return;
     }
     try {
@@ -99,10 +99,6 @@ export default function DigitalInvoicePage({ params }) {
       <nav className="li-nav">
         <div className="li-nav-inner">
           <img src="/logo-white.png" alt="Laska Legacy" />
-          <div>
-            <div className="li-wordmark">LASKA LEGACY</div>
-            <div className="li-tagline">Leather &amp; Canvas</div>
-          </div>
         </div>
       </nav>
 
@@ -229,7 +225,7 @@ export default function DigitalInvoicePage({ params }) {
                 {downloading === "idle" && "Download PDF"}
                 {downloading === "busy" && "Preparing your PDF…"}
                 {downloading === "done" && "Downloaded"}
-                {downloading === "error" && "Something went wrong — tap to retry"}
+                {downloading === "error" && "Something went wrong, tap to retry"}
               </button>
               <button className="li-btn li-btn-outline" onClick={handleShare}>
                 {shareMsg || "Share"}
@@ -257,7 +253,7 @@ const css = `
 
 .li-nav{background:var(--black);position:sticky;top:0;z-index:10}
 .li-nav-inner{max-width:1200px;margin:0 auto;padding:0 24px;height:68px;display:flex;align-items:center;gap:12px}
-.li-nav-inner img{height:38px}
+.li-nav-inner img{height:54px}
 .li-wordmark{font-family:'Montserrat',sans-serif;font-size:17px;font-weight:800;color:#fff;line-height:1;letter-spacing:1px}
 .li-tagline{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--teal);margin-top:2px;font-weight:600}
 
@@ -342,7 +338,7 @@ const css = `
 .li-missing p{color:var(--grey);font-size:14px;max-width:360px;margin-bottom:8px}
 
 .li-footer{background:var(--black);color:rgba(255,255,255,.5);padding:48px 24px;margin-top:56px;text-align:center;font-size:13px}
-.li-footer img{height:36px;margin-bottom:16px;opacity:.9}
+.li-footer img{height:64px;margin-bottom:16px;opacity:.9}
 .li-footer p{margin-top:4px}
 .li-footer .li-footer-thanks{font-family:'Montserrat',sans-serif;color:#fff;font-weight:700;font-size:15px;margin-bottom:14px}
 
