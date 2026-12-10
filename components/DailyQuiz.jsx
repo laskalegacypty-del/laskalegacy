@@ -64,6 +64,8 @@ export default function DailyQuiz() {
         .dq-sec { animation: dqSec .35s cubic-bezier(.2,0,0,1) both; }
         .dq-navscroll::-webkit-scrollbar { display: none; }
         .dq-tab:focus-visible { outline: 2px solid ${BRAND.teal}; outline-offset: -2px; }
+        @media (max-width: 480px) { .dq-wordmark { display: none; } .dq-main { padding: 14px 12px 60px !important; } .dq-opt { padding: 11px 14px !important; min-height: 52px !important; font-size: 16px !important; gap: 12px !important; } .dq-opt > span:first-child { width: 28px !important; height: 28px !important; } .dq-qtext { margin-bottom: 16px !important; } }
+        @media (max-width: 520px) { .dq-tab { padding: 0 5px !important; gap: 0 !important; font-size: 13px !important; } .dq-navscroll > div { gap: 2px !important; } .dq-tab svg { display: none; } }
         @keyframes dqTick { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
         .dq-tick { display: inline-block; animation: dqTick .4s cubic-bezier(.3,1.6,.5,1) both; }
         @keyframes dqDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -77,7 +79,7 @@ export default function DailyQuiz() {
         <div style={{ maxWidth: 1000, margin: '0 auto', padding: '0 20px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
             <img src="/logo-white.png" alt="Laska Legacy" style={{ height: 34 }} />
-            <span style={{ fontFamily: DISPLAY, fontWeight: 800, color: BRAND.white, letterSpacing: 1, fontSize: 15 }}>LASKA LEGACY</span>
+            <span className="dq-wordmark" style={{ fontFamily: DISPLAY, fontWeight: 800, color: BRAND.white, letterSpacing: 1, fontSize: 15 }}>LASKA LEGACY</span>
           </a>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 13 }}>
             {data?.player && <span style={{ color: 'rgba(255,255,255,0.75)' }}>{data.player.username}</span>}
@@ -87,7 +89,7 @@ export default function DailyQuiz() {
         </div>
       </header>
 
-      <main style={{ maxWidth: 1000, margin: '0 auto', padding: '28px 20px 80px' }}>
+      <main className="dq-main" style={{ maxWidth: 1000, margin: '0 auto', padding: '28px 20px 80px' }}>
         {error && !data && (
           <div style={{ ...card, textAlign: 'center' }}>
             <p style={{ color: BRAND.red, fontWeight: 700, margin: '0 0 14px' }}>{error}</p>
@@ -330,7 +332,7 @@ function PlayerView({ data, setData, reload, onLogout }) {
   const active = tab === 'ride' && !finished ? 'home' : tab;
   const tabs = [
     { id: 'home', label: 'Home', icon: 'home' },
-    ...(finished ? [{ id: 'ride', label: 'My result', icon: 'ride' }] : []),
+    ...(finished ? [{ id: 'ride', label: 'Result', icon: 'ride' }] : []),
     { id: 'board', label: 'Leaderboard', icon: 'board' },
     { id: 'history', label: 'History', icon: 'history' },
     { id: 'account', label: 'Account', icon: 'account' },
