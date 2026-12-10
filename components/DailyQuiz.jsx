@@ -20,7 +20,7 @@ export default function DailyQuiz() {
   const load = useCallback(async (blank) => {
     if (blank === true) setData(null); // show the skeleton while a fresh login or logout loads
     const r = await api('home');
-    if (r.ok) { setData(r.data); setError(''); } else setError(r.error);
+    if (r.ok) { setData({ ...r.data, clockSkew: (r.data.serverNow || Date.now()) - Date.now() }); setError(''); } else setError(r.error);
   }, []);
   useEffect(() => { load(); }, [load]);
   const counted = useRef(false);
@@ -350,6 +350,7 @@ function PlayerView({ data, setData, reload, onLogout }) {
     if (r.ok) setHist(r.data); else setHistErr(r.error);
   }, []);
   useEffect(() => { if (active === 'history' && !hist && !histErr) loadHist(); }, [active, hist, histErr, loadHist]);
+  useEffect(() => { setHist(null); setHistErr(''); }, [data.week.start]); // a new week has begun: the history needs a fresh look
 
   async function start() {
     music.prime();
@@ -518,7 +519,7 @@ function Player({ q, onAnswer, msg, music }) {
   }, []);
 
   return (
-    <section ref={box} style={{ ...card, padding: 'clamp(18px, 4vw, 32px)' }} aria-live="polite">
+    <section ref={box} role="group" aria-label={`Question ${q.index + 1} of ${q.total}`} style={{ ...card, padding: 'clamp(18px, 4vw, 32px)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
         <div>
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: BRAND.grey, textTransform: 'uppercase' }}>Question {q.index + 1} of {q.total}</div>

@@ -1,7 +1,7 @@
 -- Weekly Quiz ("Daily Quiz" tab, /dailyquiz): players, questions, weekly quizzes, attempts, monthly challenge.
 --
 -- SAFE TO RUN: creates new tables only, nothing existing is changed.
--- Run in the Supabase SQL Editor, then run 030_dailyquiz_seed.sql.
+-- Run in the Supabase SQL Editor. Questions are loaded afterwards from Admin > Daily Quiz > Questions > Import.
 --
 -- None of these tables has any policy, so the browser (anon key) can NOT read or write them.
 -- Only the website's server (service role key) can. That is what keeps the correct answers

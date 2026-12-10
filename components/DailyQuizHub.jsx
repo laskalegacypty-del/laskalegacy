@@ -66,14 +66,14 @@ export function NavBar({ tabs, active, onChange }) {
 const pad2 = (n) => String(n).padStart(2, '0');
 
 // Counts down to Monday 00:00 South African time. When it reaches zero it asks the page to reload once, so the new quiz appears.
-export function Countdown({ target, onDone }) {
+export function Countdown({ target, skew = 0, onDone }) {
   const end = new Date(`${target}T00:00:00+02:00`).getTime();
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now() + skew);
   const fired = useRef(false);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(Date.now() + skew), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [skew]);
   const ms = Math.max(0, end - now);
   useEffect(() => {
     if (ms === 0 && !fired.current) { fired.current = true; onDone?.(); }
@@ -108,7 +108,7 @@ export function NextQuizPane({ data, onReview, onDone }) {
       <div className="dq-np" style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2.4, color: BRAND.tealBright, textTransform: 'uppercase' }}>{done ? 'You are done for the week' : 'No quiz open right now'}</div>
       <h2 className="dq-np" style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 'clamp(26px, 5.4vw, 42px)', lineHeight: 1.15, margin: '8px 0 6px', letterSpacing: -0.4 }}>New quiz opens {nextDate(data.nextWeek.label)}</h2>
       <p className="dq-np" style={{ margin: '0 0 22px', fontSize: 16, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>Ten new questions at midnight. Fifteen seconds each, one go.</p>
-      <div className="dq-np"><Countdown target={data.nextWeek.start} onDone={onDone} /></div>
+      <div className="dq-np"><Countdown target={data.nextWeek.start} skew={data.clockSkew || 0} onDone={onDone} /></div>
 
       {done && (
         <div className="dq-np" style={{ marginTop: 26, paddingTop: 22, borderTop: '1px solid rgba(255,255,255,0.14)', display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
