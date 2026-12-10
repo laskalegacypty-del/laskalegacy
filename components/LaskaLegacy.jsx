@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import * as db from "@/lib/supabase";
 import { uploadImage, deleteImage, isImageFile } from "@/lib/supabase";
 import WebsitesPromo from "@/components/WebsitesPromo";
+import HomeMotion from "@/components/HomeMotion";
 import BlogPostView from "@/components/BlogPostView";
 import dynamic from "next/dynamic";
 import { formatPostDate, excerptOf, readingMinutes, sanitizeHtml, bodyToSafeHtml } from "@/lib/richtext";
@@ -1044,9 +1045,17 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
         @keyframes toastIn { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform:translateY(0); } }
         @keyframes pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 0.6; } }
         .fade-up { animation: fadeUp 0.6s ease forwards; }
+        .hm-marquee { overflow: hidden; background: #0d0d0d; border-top: 1px solid rgba(255,255,255,0.06); padding: 18px 0; }
+        .hm-marquee-track { display: flex; width: max-content; animation: hmMarquee 38s linear infinite; }
+        .hm-marquee-track > span { display: flex; align-items: center; }
+        .hm-marquee-track span span { display: flex; align-items: center; font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 15px; letter-spacing: 4px; text-transform: uppercase; color: rgba(255,255,255,0.55); white-space: nowrap; }
+        .hm-marquee-track i { width: 6px; height: 6px; border-radius: 50%; background: ${BRAND.teal}; margin: 0 28px; display: inline-block; }
+        .hm-marquee:hover .hm-marquee-track { animation-play-state: paused; }
+        @keyframes hmMarquee { to { transform: translateX(-50%); } }
         .fade-in { animation: fadeIn 0.5s ease forwards; }
         .slide-in { animation: slideIn 0.3s ease forwards; }
         @media (prefers-reduced-motion: reduce) {
+          .hm-marquee-track { animation: none !important; }
           .fade-up, .fade-in, .slide-in { animation: none !important; opacity: 1 !important; transform: none !important; }
         }
         .ll-btn { display:inline-flex; align-items:center; gap:8px; padding:12px 28px; border:none; cursor:pointer; font-family:'Inter',sans-serif; font-size:13px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; transition:all 0.25s ease; border-radius:6px; }
@@ -1120,18 +1129,21 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
       {/* HOME */}
       {page === "home" && (
         <div className="fade-in">
+          <HomeMotion />
           <section style={{ position: "relative", overflow: "hidden", padding: "100px 24px 90px", textAlign: "center", background: BRAND.black }}>
             <div style={{ position: "absolute", inset: 0, opacity: 0.08, background: `radial-gradient(ellipse at 30% 50%, ${BRAND.teal}, transparent 60%), radial-gradient(ellipse at 70% 50%, ${BRAND.purple}, transparent 60%)` }} />
-            <div style={{ position: "relative", maxWidth: 720, margin: "0 auto" }} className="fade-up">
-              <img src={LOGO_WHITE} alt="Laska Legacy" style={{ height: 72, marginBottom: 28, filter: "drop-shadow(0 4px 20px rgba(0,151,178,0.3))" }} />
-              <div><ReviewsBadge /></div>
-              <h1 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "clamp(32px, 6vw, 58px)", color: BRAND.white, fontWeight: 900, lineHeight: 1.1, marginBottom: 20, letterSpacing: -1 }}>
+            <div className="hm-blob" style={{ position: "absolute", left: "8%", top: "10%", width: 340, height: 340, borderRadius: "50%", background: BRAND.teal, opacity: 0.16, filter: "blur(80px)" }} />
+            <div className="hm-blob" style={{ position: "absolute", right: "6%", bottom: "5%", width: 380, height: 380, borderRadius: "50%", background: BRAND.purple, opacity: 0.18, filter: "blur(90px)" }} />
+            <div style={{ position: "relative", maxWidth: 720, margin: "0 auto" }} className="hm-parallax">
+              <img className="hm-hero-item hm-logo" src={LOGO_WHITE} alt="Laska Legacy" style={{ height: 72, margin: "0 auto 28px", display: "block", filter: "drop-shadow(0 4px 20px rgba(0,151,178,0.3))" }} />
+              <div className="hm-hero-item"><ReviewsBadge /></div>
+              <h1 className="hm-hero-item" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "clamp(32px, 6vw, 58px)", color: BRAND.white, fontWeight: 900, lineHeight: 1.1, marginBottom: 20, letterSpacing: -1 }}>
                 Leather & Canvas<br /><span style={{ color: BRAND.teal, fontWeight: 700 }}>for Horse & Rider</span>
               </h1>
-              <p style={{ fontSize: 16, color: "rgba(255,255,255,0.6)", lineHeight: 1.7, maxWidth: 500, margin: "0 auto 40px" }}>
+              <p className="hm-hero-item" style={{ fontSize: 16, color: "rgba(255,255,255,0.6)", lineHeight: 1.7, maxWidth: 500, margin: "0 auto 40px" }}>
                 Stock bridles, breastplates, paracord reins, and everyday canvas bags — made to work as hard as you do.
               </p>
-              <div style={{ display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap" }}>
+              <div className="hm-hero-item" style={{ display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap" }}>
                 <button className="ll-btn ll-btn-primary" onClick={() => navigate("shop")}>Shop Now</button>
                 <button className="ll-btn ll-btn-outline-white" onClick={() => navigate("contact")}>Get in Touch</button>
               </div>
@@ -1167,27 +1179,21 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
             </section>
           )}
 
-          <section style={{ maxWidth: 1200, margin: "0 auto", padding: "72px 24px" }}>
-            <div style={{ textAlign: "center", marginBottom: 48 }}>
-              <div style={{ fontSize: 11, letterSpacing: 4, textTransform: "uppercase", color: BRAND.teal, marginBottom: 8, fontWeight: 700 }}>What We Make</div>
-              <h2 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 32, color: BRAND.black, fontWeight: 800 }}>Our Collections</h2>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 20 }}>
-              {Object.entries(allCategories).map(([key, { label, logo }]) => (
-                <button key={key} onClick={() => { setFilter(key); navigate("shop"); }} style={{ background: BRAND.white, border: "1px solid rgba(0,0,0,0.06)", borderRadius: 10, padding: "32px 24px", textAlign: "center", cursor: "pointer", transition: "all 0.3s" }}
-                  onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-3px)"; e.currentTarget.style.boxShadow = "0 8px 30px rgba(0,0,0,0.08)"; e.currentTarget.style.borderColor = BRAND.teal; }}
-                  onMouseLeave={e => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = ""; e.currentTarget.style.borderColor = "rgba(0,0,0,0.06)"; }}>
-                  <img src={logo} alt={`${label} logo`} style={{ width: 48, height: 48, objectFit: "contain", margin: "0 auto 12px", display: "block" }} />
-                  <div style={{ fontSize: 15, fontWeight: 700, color: BRAND.black }}>{label}</div>
-                  <div style={{ fontSize: 12, color: BRAND.grey, marginTop: 4 }}>{products.filter(p => p.category === key).length} items</div>
-                </button>
+          <div className="hm-marquee" aria-hidden="true">
+            <div className="hm-marquee-track">
+              {[0, 1].map(n => (
+                <span key={n}>
+                  {["Leather", "Canvas", "Paracord", "Bridles", "Breastplates", "Reins", "Handmade", "Built to Last"].map(w => (
+                    <span key={w + n}>{w}<i /></span>
+                  ))}
+                </span>
               ))}
             </div>
-          </section>
+          </div>
 
           <section style={{ background: BRAND.offWhite, padding: "72px 24px" }}>
             <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-              <div style={{ textAlign: "center", marginBottom: 48 }}>
+              <div className="hm-reveal" style={{ textAlign: "center", marginBottom: 48 }}>
                 <div style={{ fontSize: 11, letterSpacing: 4, textTransform: "uppercase", color: BRAND.purple, marginBottom: 8, fontWeight: 700 }}>Handpicked</div>
                 <h2 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 32, color: BRAND.black, fontWeight: 800 }}>Featured Products</h2>
               </div>
@@ -1240,7 +1246,7 @@ export default function LaskaLegacy({ initialPage = "home", initialPostId = null
             );
           })()}
 
-          <section style={{ maxWidth: 800, margin: "0 auto", padding: "88px 24px", textAlign: "center" }}>
+          <section className="hm-reveal" style={{ maxWidth: 800, margin: "0 auto", padding: "88px 24px", textAlign: "center" }}>
             <img src={LOGO_DARK} alt="Laska Legacy" style={{ height: 56, marginBottom: 28, opacity: 0.12 }} />
             <div style={{ fontSize: 11, letterSpacing: 4, textTransform: "uppercase", color: BRAND.teal, marginBottom: 12, fontWeight: 700 }}>Our Story</div>
             <h2 style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 28, color: BRAND.black, fontWeight: 800, marginBottom: 20 }}>Born from a Bond</h2>
